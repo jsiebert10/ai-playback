@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project-specific ---
+# Audio: uploads, renders and demo beats stay local (impulse responses are kept)
+data/**/*.wav
+data/**/*.mp3
+data/**/*.flac
+data/**/*.aiff
+!data/irs/**
+outputs/
+uploads/
+.DS_Store
