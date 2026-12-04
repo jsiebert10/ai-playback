@@ -1,0 +1,32 @@
+[project]
+name = "beat-translation-agent"
+version = "0.1.0"
+description = "Tests a reggaeton or trap beat on simulated phone, earbuds, car and club speakers, fixes what breaks and re-tests every device"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # Web app + LLM (same stack as the class starter)
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+    "python-multipart>=0.0.9",
+    "litellm>=1.50",
+    "google-cloud-aiplatform>=1.40.0",
+    "pydantic>=2.6",
+    # Audio: load/save WAV, filtering + convolution with impulse responses, loudness matching
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "soundfile>=0.12",
+    "pyloudnorm>=0.1.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.5",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
