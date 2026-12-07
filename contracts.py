@@ -48,7 +48,7 @@ class Measurement(BaseModel):
     threshold: Threshold
     windows: list[WindowValue]
 
-    @property
+    @property  # This decorator allows you to avoid calling an attribute with an ()
     def metric(self) -> str:
         return self.threshold.metric
 
