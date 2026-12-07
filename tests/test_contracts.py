@@ -3,6 +3,8 @@
 import asyncio
 
 import numpy as np
+import pytest
+from pydantic import ValidationError
 
 from agents import analyze, fix
 from contracts import DEVICES, Threshold
@@ -40,3 +42,13 @@ def test_analyze_and_fix_shapes():
     for option, audio in options:
         assert audio.shape == BEAT.shape
         assert {m.device for m in option.retest} == set(DEVICES)
+
+
+def test_threshold_definition():
+    with pytest.raises(ValidationError):
+        Threshold(metric="m", unit="dB", limit=3, direction="ceil")
+
+
+def test_threshold_accepts_valid_direction():
+    t = Threshold(metric="m", unit="dB", limit=3, direction="max")
+    assert t.direction == "max"
