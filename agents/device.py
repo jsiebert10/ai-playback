@@ -82,9 +82,10 @@ def failing_ranges(measurements: list[Measurement]) -> list[FailingRange]:
     return ranges
 
 
-def severity_of(r: FailingRange) -> Severity:
-    """Fallback severity when the LLM is unavailable: dB past the limit."""
-    excess = abs(r.worst - r.limit)
+def severity_of(value: float, limit: float) -> Severity:
+    """Severity from how many dB the value is past the limit. Deterministic, so the same
+    problem always gets the same severity (the skeptic overrides the LLM's with this)."""
+    excess = abs(value - limit)
     return "high" if excess >= 10 else "medium" if excess >= 4 else "low"
 
 
@@ -97,7 +98,7 @@ def fallback_findings(device: Device, ranges: list[FailingRange]) -> list[Findin
             metric=r.metric,
             value=r.worst,
             threshold=r.limit,
-            severity=severity_of(r),
+            severity=severity_of(r.worst, r.limit),
             description=f"{r.metric} out of range on the {device}",
         )
         for r in ranges
@@ -118,6 +119,6 @@ async def run_device_agent(
         report = await structured(system, user, DeviceReport)
         findings = [f for f in report.findings if f.device == device]
     except Exception:
-        log.warning("%s agent: LLM failed, using plain findings", device, exc_info=True)
+        log.exception("%s agent: LLM failed, using plain findings", device)
         findings = fallback_findings(device, ranges)
     return findings, measurements

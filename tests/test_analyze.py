@@ -1,13 +1,14 @@
 import asyncio
 
 import numpy as np
+import pytest
 
 from agents import analyze, skeptic
 from agents.device import DeviceReport, failing_ranges, run_device_agent
 from contracts import Finding, Measurement, Threshold, WindowValue
 
 SR = 44100
-BEAT = np.zeros((SR * 10, 2), dtype=np.float32)  # sim stub: phone fails between 4 and 8 s
+BEAT = np.zeros((SR * 10, 2), dtype=np.float32)  # content is irrelevant: measure is faked
 
 TH_MIN = Threshold(metric="808_energy_survival", unit="dB", limit=-12, direction="min")
 
@@ -15,6 +16,20 @@ TH_MIN = Threshold(metric="808_energy_survival", unit="dB", limit=-12, direction
 def phone_measurement(values):
     windows = [WindowValue(start_s=i, end_s=i + 1, value=v) for i, v in enumerate(values)]
     return Measurement(device="phone", threshold=TH_MIN, windows=windows)
+
+
+@pytest.fixture
+def fake_measure(monkeypatch):
+    """Phone fails between 4 and 8 s, every other device passes. Independent of sim/."""
+
+    def measure(device, audio, sr):
+        if device == "phone":
+            return [phone_measurement([-5] * 4 + [-30] * 4 + [-5] * 2)]
+        th = Threshold(metric=f"{device}_metric", unit="dB", limit=6, direction="max")
+        windows = [WindowValue(start_s=i, end_s=i + 1, value=0) for i in range(10)]
+        return [Measurement(device=device, threshold=th, windows=windows)]
+
+    monkeypatch.setattr("agents.device.measure", measure)
 
 
 def finding(**kw):
@@ -52,12 +67,18 @@ def test_skeptic_rewrites_numbers_from_the_measurement():
     assert (kept[0].start_s, kept[0].end_s, kept[0].value, kept[0].threshold) == (1, 3, -30, -12)
 
 
-def test_device_agent_falls_back_when_llm_fails():
+def test_skeptic_sets_severity_from_the_measurement():
+    m = phone_measurement([-5, -30, -14, -5])
+    llm_says = [finding(start_s=1, end_s=2, severity="low"), finding(start_s=2, end_s=3)]
+    assert [f.severity for f in skeptic.check(llm_says, [m])] == ["high", "low"]
+
+
+def test_device_agent_falls_back_when_llm_fails(fake_measure):
     findings, _ = asyncio.run(run_device_agent("phone", BEAT, SR))
     assert [(f.start_s, f.end_s, f.value) for f in findings] == [(4, 8, -30)]
 
 
-def test_analyze_uses_llm_findings_and_skeptic_filters_them(monkeypatch):
+def test_analyze_uses_llm_findings_and_skeptic_filters_them(monkeypatch, fake_measure):
     async def fake_llm(system, user, schema):
         return DeviceReport(
             findings=[
