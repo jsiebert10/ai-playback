@@ -1,12 +1,16 @@
 """Device agents, skeptic and fixer (owner: Joaquín, issues #6, #7, #8).
 
-STUB: returns fixed data so the app can be built in parallel.
-Replace the bodies; keep the signatures (see contracts.py).
+analyze() is real (issue #6). fix() is still a STUB that returns fixed data.
+Keep the signatures (see contracts.py).
 """
+
+import asyncio
 
 import numpy as np
 
-from contracts import Finding, FixOption, Measurement
+from agents import skeptic
+from agents.device import run_device_agent
+from contracts import DEVICES, Finding, FixOption, Measurement
 from sim import measure
 
 
@@ -14,22 +18,11 @@ async def analyze(audio: np.ndarray, sr: int) -> tuple[list[Finding], list[Measu
     """Run the 4 device agents in parallel, then the skeptic.
 
     Returns the findings the skeptic kept and all measurements of the original beat.
-    STUB: one fixed phone finding.
     """
-    measurements = [m for d in ("phone", "earbuds", "car", "club") for m in measure(d, audio, sr)]
-    findings = [
-        Finding(
-            device="phone",
-            start_s=4.0,
-            end_s=8.0,
-            metric="808_energy_survival",
-            value=-30.0,
-            threshold=-12.0,
-            severity="high",
-            description="808 vanishes on the phone speaker",
-        )
-    ]
-    return findings, measurements
+    results = await asyncio.gather(*(run_device_agent(d, audio, sr) for d in DEVICES))
+    findings = [f for fs, _ in results for f in fs]
+    measurements = [m for _, ms in results for m in ms]
+    return skeptic.check(findings, measurements), measurements
 
 
 async def fix(
