@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from pydantic import BaseModel, Field
 
+from agents import progress
 from agents.guardrails import damage
 from agents.llm import structured
 from contracts import DEVICES, Finding, FixOption, Measurement
@@ -161,6 +162,7 @@ async def run_round(audio: np.ndarray, sr: int, prompt: str) -> Attempt:
     except Exception as e:
         log.exception("fixer: generator failed")
         return Attempt(plan=FixPlan(recipe=[], code=""), error=f"generator failed: {e}")
+    progress.report(stage="testing")
     result = await asyncio.to_thread(run_fix, plan.code, audio, sr, SANDBOX_TIMEOUT_S)
     if not result.ok:
         return Attempt(plan=plan, error=result.error)
@@ -196,9 +198,15 @@ async def fix(
     before = await measure_all(audio, sr)
     attempts: list[Attempt] = []
     for round_no in range(1, MAX_ROUNDS + 1):
+        progress.report(round=round_no, max_rounds=MAX_ROUNDS, stage="writing")
         attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, note))
         attempts.append(attempt)
         log.info("fixer round %d: %s", round_no, attempt.error or f"score {attempt.score}")
+        progress.report(
+            stage="checked",
+            outcome="error" if attempt.error else "passed" if not attempt.failing else "fails",
+            failing=sorted({m.device for m in attempt.failing}),
+        )
         if attempt.retest is not None and not attempt.failing:
             option = FixOption(version_id="v1", recipe=attempt.plan.recipe, retest=attempt.retest)
             return [(option, attempt.audio)]
