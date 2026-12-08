@@ -65,6 +65,43 @@ button.round { width: 42px; height: 42px; border-radius: 50%; padding: 0; font-s
 
 .status { color: var(--muted); min-height: 1.5em; margin: 10px 0 0; }
 .status.error { color: var(--fail); }
+.status.loading { display: flex; align-items: center; gap: 10px; color: var(--text); }
+
+/* Loading: a spinning vinyl record. The sheen and the label stripe make the spin visible. */
+.vinyl {
+  --size: 30px;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--bg) 0 6%, var(--accent) 7% 30%, #0b0b0d 31% 33%, transparent 34%),
+    repeating-radial-gradient(circle, #141418 0 1.5px, #24242b 1.5px 2.5px);
+  box-shadow: 0 0 0 1px #3a3a44, 0 2px 6px rgba(0, 0, 0, .5);
+  animation: spin 1.8s linear infinite;
+}
+.vinyl::before { /* stripe on the label */
+  content: "";
+  position: absolute;
+  left: 50%; top: 22%;
+  width: 2px; height: 14%;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, .75);
+  border-radius: 1px;
+}
+.vinyl::after { /* light catching the grooves */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 10%, rgba(255, 255, 255, .16) 14%, transparent 20% 60%,
+    rgba(255, 255, 255, .1) 64%, transparent 70%);
+}
+#load-status .vinyl { --size: 40px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .vinyl { animation-duration: 6s; } }
+
 .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
 
 /* device tabs */

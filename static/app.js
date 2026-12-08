@@ -200,10 +200,20 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function setStatus(id, text, isError = false) {
+// `loading`: show a spinning record next to the text.
+function setStatus(id, text, isError = false, loading = false) {
   const node = $(id);
-  node.textContent = text;
+  node.replaceChildren();
+  if (loading) node.append(vinyl());
+  node.append(el("span", { textContent: text }));
   node.classList.toggle("error", isError);
+  node.classList.toggle("loading", loading);
+}
+
+function vinyl() {
+  const record = el("span", { className: "vinyl" });
+  record.setAttribute("aria-hidden", "true");
+  return record;
 }
 
 function selectedOption() {
@@ -369,11 +379,18 @@ async function analyze() {
   if (file) form.append("file", file);
   else form.append("demo", demo);
 
+  // A new beat: drop everything from the previous one before the request goes out.
+  audio.reset();
+  state.beatId = null;
+  $("results").hidden = true;
+  $("fix").hidden = true;
+  $("fix-progress").hidden = true;
+  setStatus("fix-status", "");
+
   $("analyze-btn").disabled = true;
-  setStatus("load-status", "Measuring the beat on 4 devices and asking the device agents…");
+  setStatus("load-status", "Measuring the beat on 4 devices and asking the device agents…", false, true);
   try {
     const resp = await api("/analyze", { method: "POST", body: form });
-    audio.reset();
     Object.assign(state, {
       beatId: resp.beat_id,
       findings: resp.findings,
@@ -389,9 +406,6 @@ async function analyze() {
     state.device = resp.findings[0]?.device || "phone";
 
     $("results").hidden = false;
-    $("fix").hidden = true;
-    $("fix-progress").hidden = true;
-    setStatus("fix-status", "");
     $("ab-after").disabled = true;
     $("ab-before").classList.add("active");
     $("ab-after").classList.remove("active");
@@ -435,7 +449,7 @@ function renderProgress(p, elapsed) {
       textContent: `Round ${p.round} of ${p.max_rounds}: ${STAGES[p.stage] || p.stage}…`,
     }));
   }
-  setStatus("fix-status", p.running ? `Fixing… ${elapsed} s` : "");
+  if (p.running) setStatus("fix-status", `Fixing… ${elapsed} s`, false, true);
 }
 
 async function runFix(request) {
@@ -443,7 +457,7 @@ async function runFix(request) {
   $("fix-progress").replaceChildren();
   const t0 = Date.now();
   const secs = () => Math.round((Date.now() - t0) / 1000);
-  setStatus("fix-status", "Fixing…");
+  setStatus("fix-status", "Fixing…", false, true);
   const beatId = state.beatId;
   const poll = setInterval(async () => {
     try { renderProgress(await api(`/fix/progress/${beatId}`), secs()); } catch {}
