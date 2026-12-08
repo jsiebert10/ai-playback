@@ -229,6 +229,8 @@ data/**/*.mp3
 data/**/*.flac
 data/**/*.aiff
 !data/irs/**
+# Real reference beats and stems (commercial tracks, local testing only)
+beats/
 outputs/
 uploads/
 .DS_Store
