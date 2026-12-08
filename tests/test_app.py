@@ -15,7 +15,11 @@ SR = 44100
 
 def wav_bytes(seconds=10.0, sr=SR, channels=2, fmt="WAV") -> bytes:
     t = np.arange(int(seconds * sr)) / sr
-    tone = (0.3 * np.sin(2 * np.pi * 50 * t)).astype(np.float32)  # an "808"
+    # An "808" plus a 1 kHz tone: the real phone sim high-passes at 200 Hz, so a pure 50 Hz
+    # beat is near silence there and can't be loudness-matched without clipping.
+    tone = (0.3 * np.sin(2 * np.pi * 50 * t) + 0.1 * np.sin(2 * np.pi * 1000 * t)).astype(
+        np.float32
+    )
     audio = np.stack([tone] * channels, axis=1)
     buf = io.BytesIO()
     sf.write(buf, audio, sr, format=fmt)

@@ -63,6 +63,8 @@ def test_time_limit():
 @macos_only
 def test_cannot_read_the_home_folder():
     secret = Path(__file__).resolve()  # any file under the home folder
+    if not secret.is_relative_to(Path.home().resolve()):
+        pytest.skip("repo is checked out outside the home folder")
     r = run_fix(fix(f"open({str(secret)!r}).read()"), BEAT, SR)
     assert not r.ok and "Operation not permitted" in r.error
 
