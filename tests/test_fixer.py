@@ -2,7 +2,8 @@
 
 The fake measure reads the beat's first sample as a code for which devices pass:
 0.3 -> everything passes, 0.1 -> only the club fails, 0.2 -> only the phone fails,
-anything else (e.g. the original, 0.05) -> phone and club fail.
+anything else (e.g. the original, 0.05) -> phone and club fail. The fake fixes only touch
+that first sample, so the do-no-harm guardrail sees the beat intact.
 """
 
 import asyncio
@@ -15,7 +16,20 @@ from agents.fixer import FixPlan
 from contracts import Finding, Measurement, Threshold, WindowValue
 
 SR = 8000
-BEAT = np.full((SR * 2, 2), 0.05, dtype=np.float32)
+
+
+def make_beat() -> np.ndarray:
+    """2 s of rhythm: a 60 Hz "808" and noise "hats", pulsing 4 times a second."""
+    t = np.arange(SR * 2) / SR
+    pulse = (np.sin(2 * np.pi * 4 * t) > 0).astype(np.float32)
+    noise = np.random.default_rng(0).standard_normal(len(t))
+    mono = pulse * (0.4 * np.sin(2 * np.pi * 60 * t) + 0.05 * noise)
+    beat = np.stack([mono, mono], axis=1).astype(np.float32)
+    beat[0] = 0.05  # the fake measure's "original" code
+    return beat
+
+
+BEAT = make_beat()
 FINDINGS = [
     Finding(
         device="phone",
@@ -31,10 +45,16 @@ FINDINGS = [
 
 
 def set_to(level: float) -> FixPlan:
-    code = f"import numpy as np\ndef process(audio, sr):\n    return np.full_like(audio, {level})\n"
+    code = f"def process(audio, sr):\n    audio[0] = {level}\n    return audio\n"
     return FixPlan(recipe=[f"set everything to {level}"], code=code)
 
 
+# Passes every fake device check (first sample 0.3) but deletes the beat.
+SILENCE = FixPlan(
+    recipe=["mute"],
+    code="import numpy as np\ndef process(audio, sr):\n    out = np.zeros_like(audio)\n"
+    "    out[0] = 0.3\n    return out\n",
+)
 BROKEN = FixPlan(recipe=["broken"], code="def process(audio, sr):\n    return audio.nope()\n")
 
 
@@ -110,7 +130,7 @@ def test_every_round_broken_returns_the_original_untouched(generator):
     generator.plans = [BROKEN] * 3
     [(option, audio)] = run()
     np.testing.assert_array_equal(audio, BEAT)
-    assert "could not produce working code" in option.recipe[0]
+    assert "no attempt produced a usable fix" in option.recipe[0]
     assert "AttributeError" in option.tradeoff
 
 
@@ -125,3 +145,18 @@ def test_never_modifies_the_input(generator):
     before = BEAT.copy()
     run()
     np.testing.assert_array_equal(BEAT, before)
+
+
+def test_a_fix_that_destroys_the_beat_is_rejected_and_explained(generator):
+    generator.plans = [SILENCE, set_to(0.3)]
+    [(option, audio)] = run()
+    assert option.recipe == ["set everything to 0.3"]
+    assert "do-no-harm check failed" in generator.prompts[1]
+    assert np.abs(audio[1:]).max() > 0.1  # the beat is still there
+
+
+def test_only_destructive_fixes_returns_the_original(generator):
+    generator.plans = [SILENCE] * 3
+    [(option, audio)] = run()
+    np.testing.assert_array_equal(audio, BEAT)
+    assert "do-no-harm" in option.tradeoff

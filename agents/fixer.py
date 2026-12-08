@@ -2,8 +2,9 @@
 
 Generator: the LLM plans one set of changes meant to pass on every device and writes it as
 audio code (process(audio, sr) -> audio) plus a recipe in producer terms.
-Critic: deterministic. The code runs in the sandbox on the ORIGINAL beat, then every device
-is measured again. Whatever still fails (or the code's error) goes back to the generator.
+Critic: deterministic. The code runs in the sandbox on the ORIGINAL beat, a do-no-harm
+guardrail checks the beat survived (agents/guardrails.py), then every device is measured
+again. Whatever still fails (or the code's error, or the damage) goes back to the generator.
 
 Stops as soon as one version passes everywhere, or after MAX_ROUNDS. If nothing passes, it
 returns the two best versions that fail in different ways, each with its tradeoff spelled out.
@@ -17,6 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from pydantic import BaseModel, Field
 
+from agents.guardrails import damage
 from agents.llm import structured
 from contracts import DEVICES, Finding, FixOption, Measurement
 from sandbox import run_fix
@@ -54,6 +56,9 @@ Rules:
 - Available: numpy (as np), scipy (scipy.signal etc.), pyloudnorm. No files, no network.
 - Your code always receives the ORIGINAL beat, so write the whole chain every time.
 - Change as little as possible: fix what fails without breaking devices that already pass.
+- Never remove or replace musical content: no deleting the 808 or the sub, no silence, no new
+  sounds. Your output is compared with the original and rejected if a band or the rhythm is
+  gone, even when every device check passes.
 - Prefer musical, targeted moves (band-limited saturation for phone translation, narrow EQ
   cuts, mid/side processing for mono problems) over global ones.
 - End with a safety gain so the peak stays at or below 0.98.
@@ -136,7 +141,7 @@ def build_prompt(
             "```",
         ]
         if a.error:
-            parts.append(f"It did not run:\n{a.error}")
+            parts.append(f"It was rejected:\n{a.error}")
         else:
             parts.append("Re-test after it:")
             parts += [f"- {describe(m)}" for m in a.retest or []]
@@ -159,6 +164,11 @@ async def run_round(audio: np.ndarray, sr: int, prompt: str) -> Attempt:
     result = await asyncio.to_thread(run_fix, plan.code, audio, sr, SANDBOX_TIMEOUT_S)
     if not result.ok:
         return Attempt(plan=plan, error=result.error)
+    if problems := damage(audio, result.audio, sr):
+        reasons = "\n".join(f"- {p}" for p in problems)
+        return Attempt(
+            plan=plan, error=f"do-no-harm check failed, the beat did not survive:\n{reasons}"
+        )
     return Attempt(plan=plan, audio=result.audio, retest=await measure_all(result.audio, sr))
 
 
@@ -194,11 +204,11 @@ async def fix(
             return [(option, attempt.audio)]
 
     ran = [a for a in attempts if a.retest is not None]
-    if not ran:  # every round errored: hand back the original, untouched, and say why
+    if not ran:  # every round errored or damaged the beat: hand back the original, and say why
         last = attempts[-1].error or "unknown error"
         option = FixOption(
             version_id="v1",
-            recipe=["no change: the fixer could not produce working code"],
+            recipe=["no change: no attempt produced a usable fix"],
             retest=before,
             tradeoff=f"No fix after {MAX_ROUNDS} rounds. Last error: {last[-500:]}",
         )
