@@ -1,52 +1,52 @@
 """Device simulation and measurements (owner: Angel, issues #3 and #4).
 
-STUB: returns fixed data so the agents and the app can be built in parallel.
-Replace the bodies; keep the signatures (see contracts.py).
+simulate: sim/devices.py (issue #3).  measure: sim/measure.py (issue #4).
+Keep the signatures (see contracts.py).
 """
 
 import numpy as np
 
-from contracts import Device, Measurement, Threshold, WindowValue
+from contracts import Device, Measurement, Threshold
+from sim.devices import simulate
+from sim.measure import measure_beat
+
+__all__ = ["THRESHOLDS", "WINDOW_S", "measure", "simulate"]
 
 WINDOW_S = 1.0
 
-# TODO(Angel): calibrate the limits on clean beats. Values below are placeholders.
+# Calibrated with `uv run python -m eval.calibrate` on 3 real beats (problemon, deiv, badbo)
+# and the 2 synthetic ones, clean vs every flaw, using each beat's WORST window. Each limit
+# sits between the worst clean value and the best flawed value (margins in brackets).
 THRESHOLDS: dict[Device, list[Threshold]] = {
-    "phone": [Threshold(metric="808_energy_survival", unit="dB", limit=-12.0, direction="min")],
-    "earbuds": [Threshold(metric="harsh_peak_3_6khz", unit="dB", limit=6.0, direction="max")],
-    "car": [Threshold(metric="low_end_over_kick", unit="dB", limit=6.0, direction="max")],
+    "phone": [
+        # Loudness of the 808 on the phone. Catches pure_808 on deiv and the synthetic beats.
+        # clean worst -17.8 (deiv), deiv+harsh_hats -17.9 | pure_808 -22.8 (synth reggaeton),
+        # -26.1 (deiv) [~2 dB each side].
+        Threshold(metric="808_energy_survival", unit="dB", limit=-20.0, direction="min"),
+        # The 808's held notes on the phone. Catches pure_808 on kick-heavy reggaeton (badbo).
+        # clean worst -31.3 (badbo), badbo+harsh_hats -31.5 | pure_808 -37.2 (badbo) [~2 dB].
+        # Known gap: pure_808 on problemon (its 808 has almost nothing a phone can play).
+        Threshold(metric="808_note_survival", unit="dB", limit=-33.5, direction="min"),
+    ],
+    # clean worst 3.9 (badbo) | harsh_hats best 6.2 (deiv) [~1 dB each side].
+    "earbuds": [Threshold(metric="harsh_peak_3_6khz", unit="dB", limit=5.0, direction="max")],
+    # clean worst 19.9, non-boomy flaws up to 22.3 (synth reggaeton pure_808) | boomy best
+    # 24.2 (problemon) [~1 dB each side].
+    "car": [Threshold(metric="low_end_over_kick", unit="dB", limit=23.2, direction="max")],
     "club": [
-        Threshold(metric="mono_level_loss", unit="dB", limit=3.0, direction="max"),
-        Threshold(metric="bass_masking", unit="dB", limit=6.0, direction="max"),
+        # clean worst 4.8 (deiv, a wide mix) | pad_phase_flip best 19.7 (problemon) [5+ dB].
+        Threshold(metric="mono_level_loss", unit="dB", limit=10.0, direction="max"),
+        # clean worst 17.4 (problemon) | boomy best 19.4, pad_phase_flip best 16.7 [~1 dB].
+        # boomy_low_end also fails here (too much bass vs mids on a club system).
+        Threshold(metric="bass_masking", unit="dB", limit=18.5, direction="max"),
     ],
 }
-
-
-def simulate(audio: np.ndarray, sr: int, device: Device) -> np.ndarray:
-    """How the beat sounds on `device`. Same shape in and out: (n_samples, 2) float32.
-
-    For "club" both channels carry the mono sum. Deterministic.
-    STUB: returns the audio unchanged.
-    """
-    return audio.copy()
 
 
 def measure(device: Device, audio: np.ndarray, sr: int) -> list[Measurement]:
     """Measure the ORIGINAL beat as heard on `device` (calls simulate internally).
 
-    One Measurement per metric in THRESHOLDS[device], one value per WINDOW_S window.
-    Deterministic. STUB: every window passes except phone between 4 and 8 s.
+    One Measurement per metric in THRESHOLDS[device], one value per WINDOW_S window, covering
+    0 to the end of the beat. Deterministic and independent of playback level.
     """
-    duration = len(audio) / sr
-    n = max(1, int(np.ceil(duration / WINDOW_S)))
-    out = []
-    for th in THRESHOLDS[device]:
-        windows = []
-        for i in range(n):
-            start, end = i * WINDOW_S, min((i + 1) * WINDOW_S, duration)
-            value = th.limit - 3 if th.direction == "max" else th.limit + 3  # passing
-            if device == "phone" and 4 <= start < 8:
-                value = -30.0  # failing: the 808 vanishes
-            windows.append(WindowValue(start_s=start, end_s=end, value=value))
-        out.append(Measurement(device=device, threshold=th, windows=windows))
-    return out
+    return measure_beat(device, audio, sr, THRESHOLDS[device], WINDOW_S)
