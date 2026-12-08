@@ -5,12 +5,27 @@
 // device or before/after restarts playback at the same second.
 
 const DEVICES = [
-  { id: "phone", label: "Phone" },
-  { id: "earbuds", label: "Earbuds" },
-  { id: "car", label: "Car" },
-  { id: "club", label: "Club (mono)" },
-  { id: "full", label: "Original" },
+  { id: "phone", label: "Phone", short: "Phone" },
+  { id: "earbuds", label: "Earbuds", short: "Earbuds" },
+  { id: "car", label: "Car", short: "Car" },
+  { id: "club", label: "Club", short: "Club" },
+  { id: "full", label: "Original", short: "Original" },
 ];
+const deviceLabel = (id) => DEVICES.find((d) => d.id === id)?.label || id;
+
+// Producer words for the metric names in contracts.py.
+const METRICS = {
+  "808_energy_survival": "808 survival",
+  harsh_peak_3_6khz: "Harshness 3–6 kHz",
+  low_end_over_kick: "Low end over kick",
+  mono_level_loss: "Mono level loss",
+  bass_masking: "Bass masking",
+  "808_note_survival": "808 note survival",
+};
+const metricLabel = (m) => METRICS[m] || m.replaceAll("_", " ");
+
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z" fill="currentColor"/></svg>';
 
 const $ = (id) => document.getElementById(id);
 
@@ -175,15 +190,37 @@ async function drawWave() {
   const h = (canvas.height = Math.round(canvas.clientHeight * dpr));
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = state.mode === "after" ? "#9d86ff" : "#5c6478";
-
-  const peaks = peaksOf(buffer);
-  const shown = buffer.duration / state.duration; // after-versions may differ by a sample
-  for (let x = 0; x < w; x++) {
-    const p = peaks[Math.min(WAVE_BUCKETS - 1, Math.floor((x / w / shown) * WAVE_BUCKETS))];
-    const bar = Math.max(1, p * h * 0.95);
-    ctx.fillRect(x, (h - bar) / 2, 1, bar);
+  const key = `${version}/${device}`;
+  if (canvas.dataset.key && canvas.dataset.key !== key) {
+    canvas.classList.remove("wave-in");
+    void canvas.offsetWidth; // restart the animation
+    canvas.classList.add("wave-in");
   }
+  canvas.dataset.key = key;
+  wave = { ctx, w, h, dpr, peaks: peaksOf(buffer), shown: buffer.duration / state.duration, after: state.mode === "after", drawnAt: -1 };
+  paintWave(audio.position());
+}
+
+// The waveform fills with colour as it plays: dark for before, indigo for after.
+let wave = null;
+const WAVE_COLORS = { before: ["#1b1b1f", "#c9c5bc"], after: ["#4f46e5", "#c9c5f6"] };
+
+function paintWave(pos) {
+  if (!wave || !state.duration) return;
+  const { ctx, w, h, dpr, peaks, shown } = wave;
+  const [played, rest] = WAVE_COLORS[wave.after ? "after" : "before"];
+  const cut = (pos / state.duration) * w;
+  ctx.clearRect(0, 0, w, h);
+  const barW = 2 * dpr, gap = 2 * dpr;
+  for (let x = 0; x < w; x += barW + gap) {
+    const p = peaks[Math.min(WAVE_BUCKETS - 1, Math.floor((x / w / shown) * WAVE_BUCKETS))];
+    const bar = Math.max(2 * dpr, Math.sqrt(p) * h * 0.9); // sqrt: quieter renders still look smaller, just readable
+    ctx.fillStyle = x < cut ? played : rest;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, (h - bar) / 2, barW, bar, barW / 2) : ctx.rect(x, (h - bar) / 2, barW, bar);
+    ctx.fill();
+  }
+  wave.drawnAt = pos;
 }
 
 // ---------- helpers ----------
@@ -208,6 +245,7 @@ function setStatus(id, text, isError = false, loading = false) {
   node.append(el("span", { textContent: text }));
   node.classList.toggle("error", isError);
   node.classList.toggle("loading", loading);
+  document.body.classList.toggle("is-busy", Boolean(document.querySelector(".status.loading")));
 }
 
 function vinyl() {
@@ -238,18 +276,83 @@ function failingWindows(m) {
 
 // ---------- rendering ----------
 
-function renderTabs() {
-  const nav = $("device-tabs");
-  nav.replaceChildren();
-  const ms = currentMeasurements();
-  for (const d of DEVICES) {
-    const dot = el("span", { className: "dot" });
-    if (d.id !== "full") dot.classList.add(devicePasses(ms, d.id) ? "pass" : "fail");
-    const tab = el("button", { className: "tab" + (d.id === state.device ? " active" : "") }, dot, d.label);
-    tab.setAttribute("role", "tab");
-    tab.onclick = () => selectDevice(d.id);
-    nav.append(tab);
+// Worst window of one measurement, e.g. "808 survival −21.4 dB".
+function worstValue(m) {
+  const vals = m.windows.map((w) => w.value);
+  if (!vals.length) return null;
+  return m.threshold.direction === "min" ? Math.min(...vals) : Math.max(...vals);
+}
+
+function num(v) {
+  return (v < 0 ? "−" : "") + Math.abs(v).toFixed(1); // real minus sign
+}
+
+// The metric that matters most right now for one device.
+function readout(measurements, device) {
+  const ms = measurements.filter((m) => m.device === device);
+  if (!ms.length) return null;
+  const m = ms.find((x) => failingWindows(x).length) || ms[0];
+  const v = worstValue(m);
+  if (v === null) return null;
+  return { label: metricLabel(m.threshold.metric), value: `${num(v)} ${m.threshold.unit}` };
+}
+
+function devicePill(d, index, ms) {
+  const btn = el("button", { className: "device" + (d.id === "full" ? " device-original" : "") });
+  btn.setAttribute("role", "tab");
+  btn.setAttribute("aria-selected", String(d.id === state.device));
+  if (d.id === state.device) btn.classList.add("active");
+  if (d.id !== "full") {
+    const ok = devicePasses(ms, d.id);
+    const lamp = el("span", { className: `lamp ${ok ? "pass" : "fail"}${state.celebrate ? " pop" : ""}` });
+    lamp.style.setProperty("--lamp-delay", `${index * 80}ms`);
+    btn.append(lamp);
+    btn.setAttribute("aria-label", `${d.label}: ${ok ? "passes" : "fails"}`);
   }
+  btn.append(d.label);
+  btn.onclick = () => selectDevice(d.id);
+  return btn;
+}
+
+function renderTabs() {
+  if (!state.beatId) return;
+  const ms = currentMeasurements();
+  $("device-tabs").replaceChildren(...DEVICES.map((d, i) => devicePill(d, i, ms)));
+  if (state.celebrate) {
+    state.celebrate = false;
+    const h = $("headline");
+    h.classList.remove("pop-in"); void h.offsetWidth; h.classList.add("pop-in");
+  }
+}
+
+// A short verdict for the device you are on, read from across the room,
+// with the agent's own sentence underneath.
+function renderHeadline() {
+  const h = $("headline");
+  const sub = $("headline-sub");
+  const ms = currentMeasurements();
+  const after = state.mode === "after" && state.selected;
+  const failing = DEVICES.filter((d) => d.id !== "full" && !devicePasses(ms, d.id));
+  const say = (lead, verdict, pass, line) => {
+    h.classList.toggle("is-pass", pass);
+    h.replaceChildren(lead, el("em", { textContent: verdict }));
+    sub.textContent = line;
+  };
+
+  if (state.device === "full") {
+    if (!failing.length) return say("", after ? "Passes everywhere." : "Translates everywhere.", true,
+      after ? "This version passes on all 4 devices." : "No device has a problem with this beat.");
+    return say(`${failing.length} of 4 devices `, "fail", false,
+      `${after ? "Still failing after this fix" : "Failing"}: ${failing.map((d) => d.label).join(", ")}. This is the mix as it is, with no device.`);
+  }
+  const label = deviceLabel(state.device);
+  if (devicePasses(ms, state.device)) {
+    return say(`${label} `, after ? "fixed." : "sounds right.", true,
+      after ? "Passes on this device now. Flip to Before to hear what changed." : "Nothing on this device crosses its limit.");
+  }
+  const f = !after && state.findings.find((x) => x.device === state.device);
+  say(`${label} `, after ? "still fails." : "fails.", false,
+    f ? f.description : "Red marks show where it still crosses the limit.");
 }
 
 function renderTimeline() {
@@ -272,7 +375,7 @@ function renderTimeline() {
     for (const m of currentMeasurements()) {
       if (state.device !== "full" && m.device !== state.device) continue;
       for (const w of failingWindows(m)) {
-        const r = el("div", { className: "region after", title: `${m.device}: ${m.threshold.metric}` });
+        const r = el("div", { className: "region", title: `${deviceLabel(m.device)}: ${metricLabel(m.threshold.metric)}` });
         r.style.left = pct(w.start_s);
         r.style.width = pct(w.end_s - w.start_s);
         box.append(r);
@@ -284,22 +387,33 @@ function renderTimeline() {
 function renderFindings() {
   const list = $("findings");
   list.replaceChildren();
-  if (!state.findings.length) {
-    list.append(el("li", { textContent: "No problems found on any device." }));
+  const n = state.findings.length;
+  $("findings-title").textContent = n ? `Details · ${n} problem${n > 1 ? "s" : ""} found` : "Details";
+  if (!n) {
+    list.append(el("li", { className: "finding empty", textContent: "No problems on any device." }));
     return;
   }
   for (const f of state.findings) {
+    const listen = () => { selectDevice(f.device); audio.seek(f.start_s); if (!audio.playing) audio.start(f.start_s); };
     const li = el(
-      "li", {},
-      el("span", { className: `sev ${f.severity}`, textContent: f.severity }),
-      el("span", { className: "when", textContent: `${f.device} ${fmt(f.start_s)}-${fmt(f.end_s)}` }),
-      el("span", { textContent: f.description }),
-      el("span", { className: "num", textContent: `${f.metric} ${f.value.toFixed(1)} (limit ${f.threshold})` }),
+      "li", { className: "finding", tabIndex: 0 },
+      el("span", { className: "finding-text", textContent: f.description }),
+      el("span", { className: "finding-num" },
+        `${metricLabel(f.metric)} `, el("b", { textContent: num(f.value) }), ` / ${num(f.threshold)}`),
+      el("span", { className: "finding-when", textContent: `${deviceLabel(f.device)} · ${fmt(f.start_s)}–${fmt(f.end_s)}` }),
     );
-    li.title = "Listen to it";
-    li.onclick = () => { selectDevice(f.device); audio.seek(f.start_s); };
+    li.setAttribute("aria-label", `${f.description}, ${deviceLabel(f.device)} at ${fmt(f.start_s)}. Play it.`);
+    li.onclick = listen;
+    li.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); listen(); } };
     list.append(li);
   }
+}
+
+// "r2-v1" -> "Round 2, version 1"
+function versionName(id) {
+  const m = /^r(\d+)-v(\d+)$/.exec(id);
+  // Tag only after "Try again": the first round needs no label.
+  return m ? { title: `Version ${m[2]}`, tag: m[1] === "1" ? "" : `Try ${m[1]}` } : { title: id, tag: "" };
 }
 
 function renderOptions(resp) {
@@ -308,9 +422,12 @@ function renderOptions(resp) {
 
   $("fix").hidden = false;
   $("done").hidden = true;
+  $("fix-title").textContent = resp.options.length > 1 ? "Pick a version" : "Fixed version";
+  $("fix-btn").classList.replace("btn-primary", "btn-secondary");
+  document.querySelector(".actions").hidden = true; // "Try again" covers a retry from here
   $("fix-summary").textContent = resp.status === "passed"
-    ? "This version passes on every device. Compare it with the original, then approve or reject."
-    : "No version passes everywhere. Here are the best options and what each one gives up.";
+    ? (resp.options.length > 1 ? "Each passes on every device. Pick the one that sounds best." : "")
+    : "No version passes everywhere. Pick the trade-off you prefer.";
 
   const box = $("options");
   box.replaceChildren();
@@ -318,40 +435,64 @@ function renderOptions(resp) {
     const checks = el("div", { className: "checks" });
     for (const d of DEVICES.filter((d) => d.id !== "full")) {
       const ok = devicePasses(opt.retest, d.id);
-      checks.append(el("span", {}, el("span", { className: `dot ${ok ? "pass" : "fail"}` }), d.label));
+      checks.append(el("span", { className: "check" }, el("span", { className: `lamp ${ok ? "pass" : "fail"}` }), d.short));
     }
+    const name = versionName(opt.version_id);
     const card = el(
-      "div", { className: "option" + (opt.version_id === state.selected ? " selected" : "") },
-      el("h4", { textContent: `Version ${opt.version_id}` }),
+      "button", { className: "option" + (opt.version_id === state.selected ? " selected" : "") },
+      el("div", { className: "option-head" },
+        el("h4", { textContent: name.title }),
+        el("span", { className: "option-tag", textContent: name.tag })),
       el("ol", {}, ...opt.recipe.map((step) => el("li", { textContent: step }))),
       checks,
     );
+    card.setAttribute("aria-pressed", String(opt.version_id === state.selected));
     if (opt.tradeoff) card.append(el("p", { className: "tradeoff", textContent: opt.tradeoff }));
     card.onclick = () => selectOption(opt.version_id);
     box.append(card);
   }
 
   $("ab-after").disabled = !state.selected;
+  state.celebrate = true;
+  setStage("fix");
   setMode("after");
 }
 
 function renderPlayButton() {
   const b = $("play-btn");
-  b.innerHTML = audio.playing ? "&#10073;&#10073;" : "&#9654;";
+  b.innerHTML = audio.playing ? PAUSE_ICON : PLAY_ICON;
   b.setAttribute("aria-label", audio.playing ? "Pause" : "Play");
+  document.body.classList.toggle("is-playing", audio.playing);
 }
 
 function renderAll() {
   renderTabs();
+  if (!state.beatId) return;
+  renderHeadline();
   renderTimeline();
   drawWave();
+}
+
+function setStage(stage) {
+  document.body.dataset.stage = stage;
+  $("new-beat-btn").hidden = stage === "load";
+  showLoad(stage === "load");
+}
+
+// After the first beat, loading lives behind "New beat" so the listen screen fits one view.
+function showLoad(open) {
+  document.body.classList.toggle("load-open", open);
+  $("new-beat-btn").setAttribute("aria-expanded", String(open));
+  $("new-beat-btn").textContent = open && state.beatId ? "Close" : "New beat";
 }
 
 // ---------- actions ----------
 
 function selectDevice(device) {
+  if (!state.beatId) return;
   state.device = device;
   renderAll();
+  document.querySelector(".device.active")?.scrollIntoView({ inline: "nearest", block: "nearest" });
   preload();
   audio.swap();
 }
@@ -360,14 +501,19 @@ function setMode(mode) {
   state.mode = mode;
   $("ab-before").classList.toggle("active", mode === "before");
   $("ab-after").classList.toggle("active", mode === "after");
+  $("ab-before").setAttribute("aria-pressed", String(mode === "before"));
+  $("ab-after").setAttribute("aria-pressed", String(mode === "after"));
   renderAll();
   audio.swap();
 }
 
 function selectOption(versionId) {
   state.selected = versionId;
-  document.querySelectorAll(".option").forEach((c, i) =>
-    c.classList.toggle("selected", state.options[i].version_id === versionId));
+  document.querySelectorAll(".option").forEach((c, i) => {
+    const on = state.options[i].version_id === versionId;
+    c.classList.toggle("selected", on);
+    c.setAttribute("aria-pressed", String(on));
+  });
   preload();
   setMode("after");
 }
@@ -381,14 +527,20 @@ async function analyze() {
 
   // A new beat: drop everything from the previous one before the request goes out.
   audio.reset();
+  wave = null;
   state.beatId = null;
   $("results").hidden = true;
   $("fix").hidden = true;
   $("fix-progress").hidden = true;
   setStatus("fix-status", "");
+  $("beat-name").textContent = "";
+  $("fix-btn").classList.replace("btn-secondary", "btn-primary");
+  document.querySelector(".actions").hidden = false;
+  setStage("load");
+  renderTabs();
 
   $("analyze-btn").disabled = true;
-  setStatus("load-status", "Measuring the beat on 4 devices and asking the device agents…", false, true);
+  setStatus("load-status", "Listening on 4 devices…", false, true);
   try {
     const resp = await api("/analyze", { method: "POST", body: form });
     Object.assign(state, {
@@ -405,15 +557,17 @@ async function analyze() {
     // Start on the first device with a problem.
     state.device = resp.findings[0]?.device || "phone";
 
+    $("beat-name").textContent = `${file ? file.name : demo} · ${fmt(state.duration)}`;
     $("results").hidden = false;
     $("ab-after").disabled = true;
     $("ab-before").classList.add("active");
     $("ab-after").classList.remove("active");
     $("fix-btn").disabled = resp.findings.length === 0;
+    setStage("listen");
     renderFindings();
     renderAll();
     preload();
-    setStatus("load-status", `${resp.findings.length} problem(s) found.`);
+    setStatus("load-status", "");
   } catch (e) {
     setStatus("load-status", e.message, true);
   } finally {
@@ -423,31 +577,40 @@ async function analyze() {
 
 const STAGES = {
   starting: "starting the fixer",
-  writing: "the LLM is writing audio code",
-  testing: "running the code in the sandbox and re-testing all 4 devices",
+  writing: "writing audio code",
+  testing: "running it in the sandbox, re-testing all 4 devices",
   checked: "checking the result",
 };
 
 const OUTCOMES = {
   error: "the code failed or damaged the beat, trying again",
-  fails: (f) => `still fails on ${f.join(", ")}, trying again`,
+  fails: (f) => {
+    // Devices that failed before the fix vs. ones the attempt broke.
+    const before = new Set(state.findings.map((x) => x.device));
+    const still = f.filter((d) => before.has(d)).map(deviceLabel);
+    const broke = f.filter((d) => !before.has(d)).map(deviceLabel);
+    const parts = [];
+    if (still.length) parts.push(`still fails on ${still.join(", ")}`);
+    if (broke.length) parts.push(`that try broke ${broke.join(", ")}`);
+    return `${parts.join(", and ")}, trying again`;
+  },
   passed: "passes on every device",
 };
 
 function renderProgress(p, elapsed) {
   const list = $("fix-progress");
   list.hidden = false;
+  const row = (cls, lampCls, n, text) =>
+    el("li", { className: cls }, el("span", { className: `lamp ${lampCls}` }),
+      el("span", { className: "round-n", textContent: n }), el("span", { textContent: text }));
   list.replaceChildren(
-    ...p.history.map((h) => {
+    ...p.history.slice(-1).map((h) => {
       const text = h.outcome === "fails" ? OUTCOMES.fails(h.failing) : OUTCOMES[h.outcome] || h.outcome;
-      return el("li", { className: h.outcome, textContent: `Round ${h.round}: ${text}` });
+      return row(h.outcome, h.outcome === "passed" ? "pass" : "fail", `Round ${h.round}`, text);
     }),
   );
   if (p.running && p.round) {
-    list.append(el("li", {
-      className: "current",
-      textContent: `Round ${p.round} of ${p.max_rounds}: ${STAGES[p.stage] || p.stage}…`,
-    }));
+    list.append(row("current", "", `Round ${p.round}/${p.max_rounds}`, `${STAGES[p.stage] || p.stage}…`));
   }
   if (p.running) setStatus("fix-status", `Fixing… ${elapsed} s`, false, true);
 }
@@ -492,11 +655,13 @@ async function approve() {
     const r = await postJSON("/approve", { beat_id: state.beatId, version_id: state.selected });
     const done = $("done");
     done.replaceChildren(
-      el("strong", { textContent: `Approved ${r.version_id}. ` }),
-      el("a", { href: r.download_url, textContent: "Download fixed WAV" }),
-      el("a", { href: r.report_url, textContent: "Download report (recipe for your DAW)" }),
+      el("span", { className: "lamp pass" }),
+      el("strong", { textContent: `${versionName(r.version_id).title} approved` }),
+      el("a", { className: "btn btn-primary", href: r.download_url, textContent: "Download WAV" }),
+      el("a", { className: "btn btn-secondary", href: r.report_url, textContent: "Report" }),
     );
     done.hidden = false;
+    setStage("done");
   } catch (e) {
     setStatus("fix-status", e.message, true);
   }
@@ -508,6 +673,7 @@ function tick() {
   const pos = audio.position();
   if (state.duration) $("playhead").style.left = `${(100 * pos) / state.duration}%`;
   $("time").textContent = `${fmt(pos)} / ${fmt(state.duration)}`;
+  if (wave && Math.abs(pos - wave.drawnAt) > 0.01) paintWave(pos);
   requestAnimationFrame(tick);
 }
 
@@ -519,12 +685,16 @@ async function init() {
   } catch {}
 
   const refreshAnalyze = () => {
-    $("analyze-btn").disabled = !($("file-input").files.length || $("demo-select").value);
+    const f = $("file-input").files[0];
+    $("file-label").textContent = f ? f.name : "Upload a file";
+    $("file-input").closest(".file-field").classList.toggle("has-file", Boolean(f));
+    $("analyze-btn").disabled = !(f || $("demo-select").value);
   };
   $("demo-select").onchange = () => { $("file-input").value = ""; refreshAnalyze(); };
   $("file-input").onchange = () => { $("demo-select").value = ""; refreshAnalyze(); };
 
   $("analyze-btn").onclick = analyze;
+  $("new-beat-btn").onclick = () => showLoad(!document.body.classList.contains("load-open"));
   $("play-btn").onclick = () => (audio.playing ? audio.pause() : audio.start(audio.position()));
   $("ab-before").onclick = () => setMode("before");
   $("ab-after").onclick = () => setMode("after");
@@ -536,13 +706,15 @@ async function init() {
     audio.seek(((e.clientX - rect.left) / rect.width) * state.duration);
   };
   document.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "TEXTAREA" || !state.beatId) return;
+    if (["TEXTAREA", "SELECT", "INPUT"].includes(e.target.tagName) || !state.beatId) return;
     if (e.code === "Space") { e.preventDefault(); $("play-btn").click(); }
     if (e.key === "a" && state.selected) setMode(state.mode === "before" ? "after" : "before");
   });
 
   window.addEventListener("resize", () => state.beatId && drawWave());
 
+  setStage("load");
+  renderTabs();
   renderPlayButton();
   tick();
 }

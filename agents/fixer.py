@@ -64,7 +64,10 @@ Rules:
   cuts, mid/side processing for mono problems) over global ones.
 - End with a safety gain so the peak stays at or below 0.98.
 - recipe: 2-5 short steps in producer terms, e.g. "saturate the 808 above 200 Hz, low drive",
-  "-3 dB at 4.5 kHz on the hats bus", "narrow the pad below 300 Hz"."""
+  "-3 dB at 4.5 kHz on the hats bus", "narrow the pad below 300 Hz".
+- Be honest about why each step is there. Only say a step fixes a device that FAILS on the
+  original. A step that protects a device that already passes says so, e.g. "+2 dB at 180 Hz
+  to keep the 808 audible on phone after the low cut". No hype words like "dramatically"."""
 
 
 class FixPlan(BaseModel):

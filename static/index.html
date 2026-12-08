@@ -3,76 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Beat Translation Agent</title>
+  <title>Playback</title>
+  <meta name="theme-color" content="#f7f6f3">
+  <link rel="preload" href="/static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <header>
-    <h1>Beat Translation Agent</h1>
-    <p class="sub">Hear your beat on a phone, earbuds, a car and a mono club system. The agent finds what breaks, fixes it and re-tests every device.</p>
+<body data-stage="load">
+  <header class="topbar">
+    <span class="wordmark">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      Playback
+    </span>
+    <span id="beat-name" class="beat-name"></span>
+    <button id="new-beat-btn" class="btn btn-quiet" hidden aria-expanded="false" aria-controls="load">New beat</button>
   </header>
 
-  <main>
+  <main class="page">
     <!-- 1. Load a beat -->
-    <section id="load" class="card">
-      <h2>1. Load a beat</h2>
-      <div class="row">
-        <label class="field">Demo beat
-          <select id="demo-select"><option value="">Pick a demo beat…</option></select>
+    <section id="load" class="load" aria-labelledby="load-title">
+      <div class="load-intro">
+        <span class="eq eq-hero" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <h1 id="load-title">Hear your beat on every speaker.</h1>
+        <p class="lede">Playback tests it on a phone, earbuds, a car and a club system, then fixes what breaks.</p>
+      </div>
+      <div class="load-card">
+        <label class="field">
+          <span class="field-label">Demo beat</span>
+          <span class="select-wrap">
+            <select id="demo-select"><option value="">Pick a demo beat</option></select>
+          </span>
         </label>
         <span class="or">or</span>
-        <label class="field">Your WAV (max 90 s)
+        <label class="field file-field">
+          <span class="field-label">Your WAV, up to 90 s</span>
           <input type="file" id="file-input" accept=".wav,audio/wav">
+          <span class="file-face"><span id="file-label">Upload a file</span></span>
         </label>
-        <button id="analyze-btn" class="primary" disabled>Analyze</button>
+        <button id="analyze-btn" class="btn btn-primary" disabled>Analyze</button>
       </div>
-      <p id="load-status" class="status"></p>
+      <p id="load-status" class="status" role="status"></p>
     </section>
 
-    <!-- 2. Listen + findings -->
-    <section id="results" class="card" hidden>
-      <h2>2. Listen on each device</h2>
+    <!-- 2. Listen -->
+    <section id="results" class="results" hidden aria-labelledby="headline">
+      <h2 id="headline" class="headline"></h2>
+      <p id="headline-sub" class="headline-sub"></p>
 
-      <nav id="device-tabs" class="tabs" role="tablist"></nav>
+      <nav id="device-tabs" class="devices" role="tablist" aria-label="Devices"></nav>
 
       <div class="player">
-        <button id="play-btn" class="primary round" aria-label="Play">&#9654;</button>
-        <div class="ab" role="group" aria-label="Before or after">
-          <button id="ab-before" class="toggle active">Before</button>
-          <button id="ab-after" class="toggle" disabled>After</button>
+        <div class="transport">
+          <button id="play-btn" class="play" aria-label="Play"></button>
+          <span id="time" class="time">0:00 / 0:00</span>
+          <div class="ab" role="group" aria-label="Before or after the fix">
+            <button id="ab-before" class="ab-btn active">Before</button>
+            <button id="ab-after" class="ab-btn" disabled>After</button>
+          </div>
         </div>
-        <span id="time" class="time">0:00 / 0:00</span>
+        <div id="timeline" class="timeline" title="Click to jump there">
+          <canvas id="wave"></canvas>
+          <div id="regions"></div>
+          <div id="playhead" class="playhead"></div>
+        </div>
       </div>
-
-      <div id="timeline" class="timeline" title="Click to seek">
-        <canvas id="wave"></canvas>
-        <div id="regions"></div>
-        <div id="playhead" class="playhead"></div>
-      </div>
-      <p class="hint">Waveform of what you are hearing on this device. Red: where the problem is easiest to hear. Same loudness before and after, so louder can't fool your ear.</p>
-
-      <h3>Findings</h3>
-      <ul id="findings" class="findings"></ul>
 
       <div class="actions">
-        <button id="fix-btn" class="primary">Fix it</button>
-        <span id="fix-status" class="status"></span>
+        <button id="fix-btn" class="btn btn-primary btn-big"><svg class="wand" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20 15 9M14 4v3M20 10h-3M18.5 5.5l-2 2M10 4.5l.8 1.6M19.5 14l-1.6-.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Fix it</button>
+        <span id="fix-status" class="status" role="status"></span>
       </div>
-      <ol id="fix-progress" class="progress" hidden></ol>
+      <ol id="fix-progress" class="rounds" hidden></ol>
+
+      <details class="details">
+        <summary id="findings-title">Details</summary>
+        <ul id="findings" class="findings"></ul>
+      </details>
     </section>
 
     <!-- 3. Fixed versions -->
-    <section id="fix" class="card" hidden>
-      <h2>3. Fixed version</h2>
-      <p id="fix-summary"></p>
+    <section id="fix" class="fixed" hidden aria-labelledby="fix-title">
+      <h2 id="fix-title" class="section-title">Fixed version</h2>
+      <p id="fix-summary" class="fix-summary"></p>
       <div id="options" class="options"></div>
 
       <div class="decision">
-        <textarea id="note" rows="2" placeholder="Optional note if you reject, e.g. &quot;the 808 got too distorted&quot;"></textarea>
-        <div class="row">
-          <button id="approve-btn" class="primary">Approve</button>
-          <button id="reject-btn">Reject and try again</button>
+        <div class="decision-row">
+          <button id="approve-btn" class="btn btn-primary">Approve</button>
+          <button id="reject-btn" class="btn btn-secondary">Try again</button>
         </div>
+        <label class="field note-field">
+          <span class="field-label">Note for the next try (optional)</span>
+          <textarea id="note" rows="1" placeholder="e.g. the 808 got too distorted"></textarea>
+        </label>
       </div>
       <div id="done" class="done" hidden></div>
     </section>
