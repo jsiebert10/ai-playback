@@ -1,0 +1,218 @@
+"""Fixer (issue #8): fix-and-retest loop across all 4 devices. Generator/Critic.
+
+Generator: the LLM plans one set of changes meant to pass on every device and writes it as
+audio code (process(audio, sr) -> audio) plus a recipe in producer terms.
+Critic: deterministic. The code runs in the sandbox on the ORIGINAL beat, then every device
+is measured again. Whatever still fails (or the code's error) goes back to the generator.
+
+Stops as soon as one version passes everywhere, or after MAX_ROUNDS. If nothing passes, it
+returns the two best versions that fail in different ways, each with its tradeoff spelled out.
+"""
+
+import asyncio
+import logging
+import os
+from dataclasses import dataclass
+
+import numpy as np
+from pydantic import BaseModel, Field
+
+from agents.llm import structured
+from contracts import DEVICES, Finding, FixOption, Measurement
+from sandbox import run_fix
+from sim import measure
+
+log = logging.getLogger(__name__)
+
+MAX_ROUNDS = int(os.getenv("FIXER_MAX_ROUNDS", "4"))
+SANDBOX_TIMEOUT_S = float(os.getenv("FIXER_SANDBOX_TIMEOUT_S", "60"))
+
+# What each metric means, so the generator knows what to change. Unknown metrics still work,
+# the model just gets less help. Source: docs/AUDIO_INTEGRATION.md (audio workstream).
+METRIC_HELP = {
+    "808_energy_survival": "phone: bass level (70-250 Hz) vs everything else the phone plays; "
+    "higher is better. The phone high-passes at 200 Hz, so a pure sub 808 disappears.",
+    "808_note_survival": "phone: whether the 808's held notes are audible on the phone; higher "
+    "is better. Needs 808 harmonics above ~200 Hz (saturation/distortion adds them).",
+    "harsh_peak_3_6khz": "earbuds: loudest 3-6 kHz band vs the 1-2 kHz level; lower is better.",
+    "low_end_over_kick": "car: 40-80 Hz vs 200 Hz-2 kHz; lower is better.",
+    "mono_level_loss": "club: worst level loss (200 Hz-8 kHz) when L and R are summed to mono; "
+    "lower is better. Caused by out-of-phase or very wide stereo parts.",
+    "bass_masking": "club: 40-120 Hz vs 300 Hz-3 kHz; lower is better.",
+}
+
+SYSTEM = """You are a mixing engineer fixing a reggaeton or trap beat so it translates to four
+playback devices: phone speaker, earbuds, car and a mono club system.
+
+Write Python that defines exactly:
+
+    def process(audio, sr):
+        # audio: np.ndarray float32, shape (n_samples, 2), values in [-1, 1]; sr: int
+        return fixed  # same shape, float32, finite, peak <= 1.0
+
+Rules:
+- Available: numpy (as np), scipy (scipy.signal etc.), pyloudnorm. No files, no network.
+- Your code always receives the ORIGINAL beat, so write the whole chain every time.
+- Change as little as possible: fix what fails without breaking devices that already pass.
+- Prefer musical, targeted moves (band-limited saturation for phone translation, narrow EQ
+  cuts, mid/side processing for mono problems) over global ones.
+- End with a safety gain so the peak stays at or below 0.98.
+- recipe: 2-5 short steps in producer terms, e.g. "saturate the 808 above 200 Hz, low drive",
+  "-3 dB at 4.5 kHz on the hats bus", "narrow the pad below 300 Hz"."""
+
+
+class FixPlan(BaseModel):
+    """The generator's structured output."""
+
+    recipe: list[str] = Field(description="2-5 steps in producer terms")
+    code: str = Field(description="Python source defining process(audio, sr)")
+
+
+@dataclass
+class Attempt:
+    plan: FixPlan
+    audio: np.ndarray | None = None
+    retest: list[Measurement] | None = None
+    error: str | None = None
+
+    @property
+    def failing(self) -> list[Measurement]:
+        return [m for m in self.retest or [] if not m.passed]
+
+    @property
+    def score(self) -> tuple[int, float]:
+        """Lower is better: number of failing metrics, then total dB past the limits."""
+        return len(self.failing), sum(excess(m) for m in self.failing)
+
+
+def excess(m: Measurement) -> float:
+    """How many dB the worst window is past the limit (0 if it passes)."""
+    th = m.threshold
+    gaps = [
+        (th.limit - w.value) if th.direction == "min" else (w.value - th.limit) for w in m.windows
+    ]
+    return max([0.0, *gaps])
+
+
+def describe(m: Measurement) -> str:
+    th = m.threshold
+    rule = ">=" if th.direction == "min" else "<="
+    if m.passed:
+        return f"{m.device} {m.metric}: passes ({rule} {th.limit:g} {th.unit})"
+    spans = ", ".join(f"{w.start_s:g}-{w.end_s:g}s" for w in m.failing_windows[:6])
+    return (
+        f"{m.device} {m.metric}: FAILS, needs {rule} {th.limit:g} {th.unit}, "
+        f"{excess(m):.1f} dB past the limit at worst ({spans})"
+    )
+
+
+def build_prompt(
+    findings: list[Finding], before: list[Measurement], attempts: list[Attempt], note: str | None
+) -> str:
+    metrics = sorted({m.metric for m in before})
+    parts = [
+        "Problems found on the original beat:",
+        *(
+            f"- {f.device}, {f.start_s:g}-{f.end_s:g}s: {f.description} "
+            f"({f.metric} = {f.value:.1f}, limit {f.threshold:g})"
+            for f in findings
+        ),
+        "",
+        "Every check on the original beat:",
+        *(f"- {describe(m)}" for m in before),
+        "",
+        "What the metrics mean:",
+        *(f"- {name}: {METRIC_HELP.get(name, 'no description')}" for name in metrics),
+    ]
+    if note:
+        parts += ["", f'The producer rejected the previous version with this note: "{note}"']
+    for i, a in enumerate(attempts, 1):
+        parts += [
+            "",
+            f"Attempt {i}:",
+            "Recipe: " + "; ".join(a.plan.recipe),
+            "```python",
+            a.plan.code,
+            "```",
+        ]
+        if a.error:
+            parts.append(f"It did not run:\n{a.error}")
+        else:
+            parts.append("Re-test after it:")
+            parts += [f"- {describe(m)}" for m in a.retest or []]
+    if attempts:
+        parts += ["", "Write a new version that fixes what still fails. Keep what worked."]
+    return "\n".join(parts)
+
+
+async def measure_all(audio: np.ndarray, sr: int) -> list[Measurement]:
+    per_device = await asyncio.gather(*(asyncio.to_thread(measure, d, audio, sr) for d in DEVICES))
+    return [m for ms in per_device for m in ms]
+
+
+async def run_round(audio: np.ndarray, sr: int, prompt: str) -> Attempt:
+    try:
+        plan = await structured(SYSTEM, prompt, FixPlan)
+    except Exception as e:
+        log.exception("fixer: generator failed")
+        return Attempt(plan=FixPlan(recipe=[], code=""), error=f"generator failed: {e}")
+    result = await asyncio.to_thread(run_fix, plan.code, audio, sr, SANDBOX_TIMEOUT_S)
+    if not result.ok:
+        return Attempt(plan=plan, error=result.error)
+    return Attempt(plan=plan, audio=result.audio, retest=await measure_all(result.audio, sr))
+
+
+def tradeoff_text(a: Attempt) -> str:
+    still = "; ".join(describe(m) for m in a.failing)
+    passing = sorted({m.device for m in a.retest or []} - {m.device for m in a.failing})
+    return f"Still fails: {still}. Passes on: {', '.join(passing) or 'nothing'}."
+
+
+def pick_tradeoff(ran: list[Attempt]) -> list[Attempt]:
+    """The best version, plus the best one that fails in a different way (if any)."""
+    ranked = sorted(ran, key=lambda a: a.score)
+    best = ranked[0]
+    fails = {(m.device, m.metric) for m in best.failing}
+    other = next(
+        (a for a in ranked[1:] if {(m.device, m.metric) for m in a.failing} != fails), None
+    )
+    return [best, other] if other else [best]
+
+
+async def fix(
+    audio: np.ndarray, sr: int, findings: list[Finding], note: str | None = None
+) -> list[tuple[FixOption, np.ndarray]]:
+    """Fix-and-retest loop. 1 option if it passes everywhere, else up to 2 with a tradeoff."""
+    before = await measure_all(audio, sr)
+    attempts: list[Attempt] = []
+    for round_no in range(1, MAX_ROUNDS + 1):
+        attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, note))
+        attempts.append(attempt)
+        log.info("fixer round %d: %s", round_no, attempt.error or f"score {attempt.score}")
+        if attempt.retest is not None and not attempt.failing:
+            option = FixOption(version_id="v1", recipe=attempt.plan.recipe, retest=attempt.retest)
+            return [(option, attempt.audio)]
+
+    ran = [a for a in attempts if a.retest is not None]
+    if not ran:  # every round errored: hand back the original, untouched, and say why
+        last = attempts[-1].error or "unknown error"
+        option = FixOption(
+            version_id="v1",
+            recipe=["no change: the fixer could not produce working code"],
+            retest=before,
+            tradeoff=f"No fix after {MAX_ROUNDS} rounds. Last error: {last[-500:]}",
+        )
+        return [(option, audio.copy())]
+
+    return [
+        (
+            FixOption(
+                version_id=f"v{i}",
+                recipe=a.plan.recipe,
+                retest=a.retest,
+                tradeoff=tradeoff_text(a),
+            ),
+            a.audio,
+        )
+        for i, a in enumerate(pick_tradeoff(ran), 1)
+    ]

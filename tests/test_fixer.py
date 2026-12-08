@@ -1,0 +1,127 @@
+"""Fixer loop with a fake generator and a fake measure; the sandbox runs for real.
+
+The fake measure reads the beat's first sample as a code for which devices pass:
+0.3 -> everything passes, 0.1 -> only the club fails, 0.2 -> only the phone fails,
+anything else (e.g. the original, 0.05) -> phone and club fail.
+"""
+
+import asyncio
+
+import numpy as np
+import pytest
+
+from agents import fixer
+from agents.fixer import FixPlan
+from contracts import Finding, Measurement, Threshold, WindowValue
+
+SR = 8000
+BEAT = np.full((SR * 2, 2), 0.05, dtype=np.float32)
+FINDINGS = [
+    Finding(
+        device="phone",
+        start_s=0,
+        end_s=2,
+        metric="808_energy_survival",
+        value=-30,
+        threshold=-20,
+        severity="high",
+        description="808 vanishes on the phone speaker",
+    )
+]
+
+
+def set_to(level: float) -> FixPlan:
+    code = f"import numpy as np\ndef process(audio, sr):\n    return np.full_like(audio, {level})\n"
+    return FixPlan(recipe=[f"set everything to {level}"], code=code)
+
+
+BROKEN = FixPlan(recipe=["broken"], code="def process(audio, sr):\n    return audio.nope()\n")
+
+
+def fake_measure(device, audio, sr):
+    code = round(float(audio[0, 0]), 2)
+    fails = {0.3: set(), 0.1: {"club"}, 0.2: {"phone"}}.get(code, {"phone", "club"})
+    value = -30.0 if device in fails else 0.0
+    th = Threshold(metric=f"{device}_m", unit="dB", limit=-20, direction="min")
+    windows = [WindowValue(start_s=0, end_s=2, value=value)]
+    return [Measurement(device=device, threshold=th, windows=windows)]
+
+
+@pytest.fixture
+def generator(monkeypatch):
+    """Answers each round with the next plan in `generator.plans`; records every prompt."""
+
+    class Fake:
+        def __init__(self):
+            self.plans: list[FixPlan] = []
+            self.prompts: list[str] = []
+
+        async def __call__(self, system, prompt, schema):
+            self.prompts.append(prompt)
+            return self.plans[len(self.prompts) - 1]
+
+    fake = Fake()
+    monkeypatch.setattr("agents.fixer.structured", fake)
+    monkeypatch.setattr("agents.fixer.measure", fake_measure)
+    monkeypatch.setattr("agents.fixer.MAX_ROUNDS", 3)
+    return fake
+
+
+def run(note=None):
+    return asyncio.run(fixer.fix(BEAT, SR, FINDINGS, note=note))
+
+
+def test_stops_at_the_first_version_that_passes_everywhere(generator):
+    generator.plans = [set_to(0.3), set_to(0.1)]
+    [(option, audio)] = run()
+    assert option.passes_everywhere and option.tradeoff is None
+    assert option.recipe == ["set everything to 0.3"]
+    assert float(audio[0, 0]) == pytest.approx(0.3)
+    assert len(generator.prompts) == 1
+
+
+def test_code_errors_go_back_to_the_generator(generator):
+    generator.plans = [BROKEN, set_to(0.3)]
+    [(option, _)] = run()
+    assert option.passes_everywhere
+    assert "AttributeError" in generator.prompts[1]
+
+
+def test_retest_failures_go_back_to_the_generator(generator):
+    generator.plans = [set_to(0.1), set_to(0.3)]
+    run()
+    assert "club club_m: FAILS" in generator.prompts[1]
+    assert "phone phone_m: passes" in generator.prompts[1]
+
+
+def test_no_convergence_gives_two_options_that_fail_differently(generator):
+    generator.plans = [set_to(0.1), set_to(0.05), set_to(0.2)]
+    options = run()
+    assert len(options) == 2
+    (a, _), (b, _) = options
+    assert {m.device for m in a.retest if not m.passed} != {
+        m.device for m in b.retest if not m.passed
+    }
+    assert all(o.tradeoff and "Still fails" in o.tradeoff for o, _ in options)
+    assert [a.version_id, b.version_id] == ["v1", "v2"]
+
+
+def test_every_round_broken_returns_the_original_untouched(generator):
+    generator.plans = [BROKEN] * 3
+    [(option, audio)] = run()
+    np.testing.assert_array_equal(audio, BEAT)
+    assert "could not produce working code" in option.recipe[0]
+    assert "AttributeError" in option.tradeoff
+
+
+def test_the_producer_note_reaches_the_generator(generator):
+    generator.plans = [set_to(0.3)]
+    run(note="too distorted")
+    assert '"too distorted"' in generator.prompts[0]
+
+
+def test_never_modifies_the_input(generator):
+    generator.plans = [set_to(0.3)]
+    before = BEAT.copy()
+    run()
+    np.testing.assert_array_equal(BEAT, before)
