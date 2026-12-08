@@ -1,0 +1,141 @@
+"""Backend (issue #9). Uses the stubbed sim/ and fix(); the LLM is disabled in conftest."""
+
+import io
+
+import numpy as np
+import pytest
+import soundfile as sf
+from fastapi.testclient import TestClient
+
+import app as server
+from storage import BeatStore
+
+SR = 44100
+
+
+def wav_bytes(seconds=10.0, sr=SR, channels=2, fmt="WAV") -> bytes:
+    t = np.arange(int(seconds * sr)) / sr
+    tone = (0.3 * np.sin(2 * np.pi * 50 * t)).astype(np.float32)  # an "808"
+    audio = np.stack([tone] * channels, axis=1)
+    buf = io.BytesIO()
+    sf.write(buf, audio, sr, format=fmt)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "store", BeatStore(tmp_path / "beats"))
+    demo_dir = tmp_path / "demo"
+    demo_dir.mkdir()
+    (demo_dir / "808_vanishes.wav").write_bytes(wav_bytes(5))
+    monkeypatch.setattr(server, "DEMO_BEATS", demo_dir)
+    return TestClient(server.app)
+
+
+def upload(client, data=None, name="beat.wav"):
+    return client.post("/analyze", files={"file": (name, data or wav_bytes(), "audio/wav")})
+
+
+def test_analyze_upload(client):
+    r = upload(client)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["beat_id"]
+    assert {m["device"] for m in body["measurements"]} == {"phone", "earbuds", "car", "club"}
+    assert any(f["device"] == "phone" for f in body["findings"])  # the stub's failing 808
+
+
+def test_analyze_demo_beat(client):
+    assert client.get("/demo-beats").json() == ["808_vanishes.wav"]
+    r = client.post("/analyze", data={"demo": "808_vanishes.wav"})
+    assert r.status_code == 200
+    assert client.post("/analyze", data={"demo": "../app.py"}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "data, message",
+    [
+        (wav_bytes(seconds=91), "limit is 90 s"),
+        (b"not audio at all", "Not a readable audio file"),
+        (wav_bytes(fmt="FLAC"), "Only WAV"),
+    ],
+)
+def test_analyze_rejects_bad_uploads(client, data, message):
+    r = upload(client, data)
+    assert r.status_code == 400 and message in r.json()["detail"]
+
+
+def test_analyze_needs_a_beat(client):
+    assert client.post("/analyze").status_code == 400
+
+
+def test_mono_and_odd_sample_rates_become_stereo_44k(client):
+    beat_id = upload(client, wav_bytes(seconds=2, sr=22050, channels=1)).json()["beat_id"]
+    audio, sr = server.store.load_original(beat_id)
+    assert sr == 44100 and audio.shape == (88200, 2)
+
+
+def test_fix_approve_download_report(client):
+    beat_id = upload(client).json()["beat_id"]
+    original = server.store.original_path(beat_id).read_bytes()
+
+    r = client.post("/fix", json={"beat_id": beat_id})
+    assert r.status_code == 200
+    fixed = r.json()
+    assert fixed["status"] in ("passed", "tradeoff")
+    vid = fixed["options"][0]["version_id"]
+    assert vid.startswith("r1-")
+
+    r = client.post("/approve", json={"beat_id": beat_id, "version_id": vid})
+    assert r.status_code == 200
+    dl = client.get(r.json()["download_url"])
+    assert dl.status_code == 200 and dl.headers["content-type"] == "audio/wav"
+    assert sf.info(io.BytesIO(dl.content)).duration == pytest.approx(10.0)
+
+    report = client.get(r.json()["report_url"]).text
+    assert "Problems found" in report and f"Version {vid} (approved)" in report
+
+    assert server.store.original_path(beat_id).read_bytes() == original  # never overwritten
+
+
+def test_reject_reruns_the_fixer_with_the_note(client, monkeypatch):
+    beat_id = upload(client).json()["beat_id"]
+    vid = client.post("/fix", json={"beat_id": beat_id}).json()["options"][0]["version_id"]
+
+    seen = {}
+    real_fix = server.agents.fix
+
+    async def spy(audio, sr, findings, note=None):
+        seen["note"] = note
+        return await real_fix(audio, sr, findings, note=note)
+
+    monkeypatch.setattr(server.agents, "fix", spy)
+    r = client.post(
+        "/reject", json={"beat_id": beat_id, "version_id": vid, "note": "808 too distorted"}
+    )
+    assert r.status_code == 200
+    assert seen["note"] == "808 too distorted"
+    assert r.json()["options"][0]["version_id"].startswith("r2-")  # new round, new id
+    state = client.get(f"/beats/{beat_id}").json()
+    assert state["notes"] == [{"version_id": vid, "note": "808 too distorted"}]
+
+
+def test_audio_renders_every_device_loudness_matched(client):
+    beat_id = upload(client).json()["beat_id"]
+    levels = []
+    for device in ("phone", "earbuds", "car", "club", "full"):
+        r = client.get(f"/audio/{beat_id}/original/{device}")
+        assert r.status_code == 200
+        audio, sr = sf.read(io.BytesIO(r.content))
+        levels.append(server.pyln.Meter(sr).integrated_loudness(audio))
+    assert all(abs(lufs - server.LISTEN_LUFS) < 0.5 for lufs in levels)
+
+
+def test_unknown_ids_are_404(client):
+    beat_id = upload(client).json()["beat_id"]
+    assert client.get("/beats/nope").status_code == 404
+    assert client.post("/fix", json={"beat_id": "nope"}).status_code == 404
+    assert client.get(f"/audio/{beat_id}/original/radio").status_code == 404
+    assert client.get(f"/audio/{beat_id}/r9-v1/phone").status_code == 404
+    assert client.get(f"/download/{beat_id}/..%2F..%2Fetc").status_code == 404
+    assert client.post("/approve", json={"beat_id": beat_id, "version_id": "x"}).status_code == 404
