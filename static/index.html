@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beat Translation Agent</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Beat Translation Agent</h1>
+    <p class="sub">Hear your beat on a phone, earbuds, a car and a mono club system. The agent finds what breaks, fixes it and re-tests every device.</p>
+  </header>
+
+  <main>
+    <!-- 1. Load a beat -->
+    <section id="load" class="card">
+      <h2>1. Load a beat</h2>
+      <div class="row">
+        <label class="field">Demo beat
+          <select id="demo-select"><option value="">Pick a demo beat…</option></select>
+        </label>
+        <span class="or">or</span>
+        <label class="field">Your WAV (max 90 s)
+          <input type="file" id="file-input" accept=".wav,audio/wav">
+        </label>
+        <button id="analyze-btn" class="primary" disabled>Analyze</button>
+      </div>
+      <p id="load-status" class="status"></p>
+    </section>
+
+    <!-- 2. Listen + findings -->
+    <section id="results" class="card" hidden>
+      <h2>2. Listen on each device</h2>
+
+      <nav id="device-tabs" class="tabs" role="tablist"></nav>
+
+      <div class="player">
+        <button id="play-btn" class="primary round" aria-label="Play">&#9654;</button>
+        <div class="ab" role="group" aria-label="Before or after">
+          <button id="ab-before" class="toggle active">Before</button>
+          <button id="ab-after" class="toggle" disabled>After</button>
+        </div>
+        <span id="time" class="time">0:00 / 0:00</span>
+      </div>
+
+      <div id="timeline" class="timeline" title="Click to seek">
+        <canvas id="wave"></canvas>
+        <div id="regions"></div>
+        <div id="playhead" class="playhead"></div>
+      </div>
+      <p class="hint">Waveform of what you are hearing on this device. Red: where the problem is easiest to hear. Same loudness before and after, so louder can't fool your ear.</p>
+
+      <h3>Findings</h3>
+      <ul id="findings" class="findings"></ul>
+
+      <div class="actions">
+        <button id="fix-btn" class="primary">Fix it</button>
+        <span id="fix-status" class="status"></span>
+      </div>
+      <ol id="fix-progress" class="progress" hidden></ol>
+    </section>
+
+    <!-- 3. Fixed versions -->
+    <section id="fix" class="card" hidden>
+      <h2>3. Fixed version</h2>
+      <p id="fix-summary"></p>
+      <div id="options" class="options"></div>
+
+      <div class="decision">
+        <textarea id="note" rows="2" placeholder="Optional note if you reject, e.g. &quot;the 808 got too distorted&quot;"></textarea>
+        <div class="row">
+          <button id="approve-btn" class="primary">Approve</button>
+          <button id="reject-btn">Reject and try again</button>
+        </div>
+      </div>
+      <div id="done" class="done" hidden></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

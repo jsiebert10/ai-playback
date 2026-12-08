@@ -1,0 +1,181 @@
+:root {
+  --bg: #0f1115;
+  --card: #171a21;
+  --line: #2a2f3a;
+  --text: #e8eaf0;
+  --muted: #8b92a3;
+  --accent: #7c5cff;
+  --pass: #2fbf71;
+  --fail: #ff5d5d;
+  --warn: #f5b942;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+header, main { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 32px; }
+h1 { margin: 0 0 4px; font-size: 26px; }
+h2 { margin: 0 0 14px; font-size: 18px; }
+h3 { margin: 22px 0 8px; font-size: 15px; color: var(--muted); }
+.sub { margin: 0 0 24px; color: var(--muted); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.or { color: var(--muted); padding-bottom: 8px; }
+
+select, input[type=file], textarea {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font: inherit;
+}
+textarea { width: 100%; resize: vertical; margin-bottom: 10px; }
+
+button {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.round { width: 42px; height: 42px; border-radius: 50%; padding: 0; font-size: 16px; }
+
+.status { color: var(--muted); min-height: 1.5em; margin: 10px 0 0; }
+.status.error { color: var(--fail); }
+.status.loading { display: flex; align-items: center; gap: 10px; color: var(--text); }
+
+/* Loading: a spinning vinyl record. The sheen and the label stripe make the spin visible. */
+.vinyl {
+  --size: 30px;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--bg) 0 6%, var(--accent) 7% 30%, #0b0b0d 31% 33%, transparent 34%),
+    repeating-radial-gradient(circle, #141418 0 1.5px, #24242b 1.5px 2.5px);
+  box-shadow: 0 0 0 1px #3a3a44, 0 2px 6px rgba(0, 0, 0, .5);
+  animation: spin 1.8s linear infinite;
+}
+.vinyl::before { /* stripe on the label */
+  content: "";
+  position: absolute;
+  left: 50%; top: 22%;
+  width: 2px; height: 14%;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, .75);
+  border-radius: 1px;
+}
+.vinyl::after { /* light catching the grooves */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 10%, rgba(255, 255, 255, .16) 14%, transparent 20% 60%,
+    rgba(255, 255, 255, .1) 64%, transparent 70%);
+}
+#load-status .vinyl { --size: 40px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .vinyl { animation-duration: 6s; } }
+
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+
+/* device tabs */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.tab { display: flex; align-items: center; gap: 7px; }
+.tab.active { border-color: var(--accent); background: #221d3a; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.pass { background: var(--pass); }
+.dot.fail { background: var(--fail); }
+
+/* player */
+.player { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.ab { display: flex; }
+.toggle { border-radius: 0; }
+.toggle:first-child { border-radius: 6px 0 0 6px; }
+.toggle:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.toggle.active { background: var(--text); color: var(--bg); }
+.time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.timeline {
+  position: relative;
+  height: 72px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+}
+#wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+#regions { position: absolute; inset: 0; }
+.region {
+  position: absolute; top: 0; bottom: 0;
+  background: rgba(255, 93, 93, .28);
+  border-left: 2px solid var(--fail);
+}
+.region.after { background: rgba(245, 185, 66, .25); border-left-color: var(--warn); }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); left: 0; }
+
+/* findings */
+.findings { list-style: none; padding: 0; margin: 0; }
+.findings li {
+  display: flex; gap: 10px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.findings li:last-child { border-bottom: none; }
+.findings .when { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 86px; }
+.findings .num { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.sev { font-size: 11px; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; }
+.sev.high { background: var(--fail); color: #fff; }
+.sev.medium { background: var(--warn); color: #000; }
+.sev.low { background: var(--line); }
+
+.actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.actions .status { margin: 0; }
+
+/* fixer progress */
+.progress { margin: 12px 0 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
+.progress li { padding: 2px 0; }
+.progress .passed { color: var(--pass); }
+.progress .fails { color: var(--warn); }
+.progress .error { color: var(--fail); }
+.progress .current { color: var(--text); }
+
+/* fixed versions */
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.option { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; cursor: pointer; }
+.option.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.option h4 { margin: 0 0 8px; }
+.option ol { margin: 0 0 10px; padding-left: 18px; }
+.option .tradeoff { font-size: 13px; color: var(--warn); }
+.checks { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.checks span { display: flex; align-items: center; gap: 5px; }
+
+.decision { border-top: 1px solid var(--line); padding-top: 14px; }
+.done { margin-top: 14px; padding: 12px; border-radius: 6px; background: rgba(47, 191, 113, .12); }
+.done a { color: var(--text); margin-right: 16px; }

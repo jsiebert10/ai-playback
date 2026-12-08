@@ -11,7 +11,7 @@ import asyncio
 import numpy as np
 import pytest
 
-from agents import fixer
+from agents import fixer, progress
 from agents.fixer import FixPlan
 from contracts import Finding, Measurement, Threshold, WindowValue
 
@@ -160,3 +160,24 @@ def test_only_destructive_fixes_returns_the_original(generator):
     [(option, audio)] = run()
     np.testing.assert_array_equal(audio, BEAT)
     assert "do-no-harm" in option.tradeoff
+
+
+def test_reports_each_round_to_whoever_listens(generator):
+    generator.plans = [BROKEN, set_to(0.1), set_to(0.3)]
+    events = []
+    with progress.reporting(events.append):
+        run()
+    rounds = [e for e in events if e.get("stage") == "writing"]
+    checked = [e for e in events if e.get("stage") == "checked"]
+    assert [e["round"] for e in rounds] == [1, 2, 3]
+    assert all(e["max_rounds"] == 3 for e in rounds)
+    assert [(e["outcome"], e["failing"]) for e in checked] == [
+        ("error", []),
+        ("fails", ["club"]),
+        ("passed", []),
+    ]
+
+
+def test_reporting_is_off_by_default(generator):
+    generator.plans = [set_to(0.3)]
+    run()  # no listener: report() must be a no-op

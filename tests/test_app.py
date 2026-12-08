@@ -8,6 +8,8 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 import app as server
+from agents import progress
+from eval.beatgen import make_beat
 from storage import BeatStore
 
 SR = 44100
@@ -124,15 +126,45 @@ def test_reject_reruns_the_fixer_with_the_note(client, monkeypatch):
     assert state["notes"] == [{"version_id": vid, "note": "808 too distorted"}]
 
 
-def test_audio_renders_every_device_loudness_matched(client):
+def lufs_of(client, url):
+    r = client.get(url)
+    assert r.status_code == 200
+    audio, sr = sf.read(io.BytesIO(r.content))
+    return server.pyln.Meter(sr).integrated_loudness(audio)
+
+
+def pure_808(gain: float) -> bytes:
+    """10 s of a 50 Hz tone: all of it sits below the phone's 200 Hz high-pass."""
+    t = np.arange(10 * SR) / SR
+    tone = (gain * np.sin(2 * np.pi * 50 * t)).astype(np.float32)
+    buf = io.BytesIO()
+    sf.write(buf, np.stack([tone, tone], 1), SR, format="WAV")
+    return buf.getvalue()
+
+
+def test_audio_is_loudness_matched_before_the_device_sim(client):
     beat_id = upload(client).json()["beat_id"]
-    levels = []
-    for device in ("phone", "earbuds", "car", "club", "full"):
-        r = client.get(f"/audio/{beat_id}/original/{device}")
-        assert r.status_code == 200
-        audio, sr = sf.read(io.BytesIO(r.content))
-        levels.append(server.pyln.Meter(sr).integrated_loudness(audio))
-    assert all(abs(lufs - server.LISTEN_LUFS) < 0.5 for lufs in levels)
+    for device in ("phone", "earbuds", "car", "club"):
+        lufs_of(client, f"/audio/{beat_id}/original/{device}")  # every device renders
+    assert abs(lufs_of(client, f"/audio/{beat_id}/original/full") - server.LISTEN_LUFS) < 0.5
+
+    # The phone plays no sub-bass, so on a real beat it must come out quieter than the full
+    # beat. Matching after the sim would bring it back up, and with it hide the level an
+    # "after" version gains on the phone by making its 808 audible there.
+    audio, sr = make_beat("trap")
+    buf = io.BytesIO()
+    sf.write(buf, audio, sr, format="WAV")
+    beat_id = upload(client, buf.getvalue()).json()["beat_id"]
+    full = lufs_of(client, f"/audio/{beat_id}/original/full")
+    assert lufs_of(client, f"/audio/{beat_id}/original/phone") < full - 3
+
+
+def test_quiet_and_loud_uploads_sound_the_same(client):
+    loud = upload(client, pure_808(0.3)).json()["beat_id"]
+    quiet = upload(client, pure_808(0.03)).json()["beat_id"]  # same beat, -20 dB
+    a = lufs_of(client, f"/audio/{loud}/original/full")
+    b = lufs_of(client, f"/audio/{quiet}/original/full")
+    assert abs(a - b) < 0.5
 
 
 def test_unknown_ids_are_404(client):
@@ -143,3 +175,29 @@ def test_unknown_ids_are_404(client):
     assert client.get(f"/audio/{beat_id}/r9-v1/phone").status_code == 404
     assert client.get(f"/download/{beat_id}/..%2F..%2Fetc").status_code == 404
     assert client.post("/approve", json={"beat_id": beat_id, "version_id": "x"}).status_code == 404
+
+
+def test_fix_progress_is_tracked_per_beat(client, monkeypatch):
+    beat_id = upload(client).json()["beat_id"]
+    assert client.get(f"/fix/progress/{beat_id}").json()["stage"] == "idle"
+
+    seen_mid_run = {}
+    real_fix = server.agents.fix
+
+    async def reporting_fix(audio, sr, findings, note=None):
+        progress.report(round=1, max_rounds=3, stage="writing")
+        progress.report(stage="checked", outcome="fails", failing=["club"])
+        progress.report(round=2, max_rounds=3, stage="testing")
+        seen_mid_run.update(server._progress[beat_id])
+        return await real_fix(audio, sr, findings, note=note)
+
+    monkeypatch.setattr(server.agents, "fix", reporting_fix)
+    client.post("/fix", json={"beat_id": beat_id})
+
+    assert seen_mid_run["running"] and seen_mid_run["round"] == 2
+    assert seen_mid_run["stage"] == "testing"
+    done = client.get(f"/fix/progress/{beat_id}").json()
+    assert not done["running"] and done["stage"] == "done"
+    # [0] is ours; the real fixer (no LLM in tests) appends its own rounds after it
+    assert done["history"][0] == {"round": 1, "outcome": "fails", "failing": ["club"]}
+    assert client.get("/fix/progress/nope").status_code == 404

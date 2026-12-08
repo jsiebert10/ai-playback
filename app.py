@@ -4,6 +4,7 @@
     POST /fix                     run the fixer -> 1 option, or 2 with a tradeoff
     POST /approve                 producer keeps one version
     POST /reject                  producer rejects with a note -> the fixer tries again
+    GET  /fix/progress/{id}       which round the running fix is in (the screen polls it)
     GET  /beats/{id}              everything stored for a beat (reload the screen)
     GET  /audio/{id}/{ver}/{dev}  beat as heard on a device, loudness-matched, for listening
     GET  /download/{id}/{ver}     the fixed WAV, untouched
@@ -27,6 +28,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 import agents
+from agents import progress
 from contracts import (
     DEVICES,
     AnalyzeResponse,
@@ -52,6 +54,7 @@ LISTEN_LUFS = -16.0  # every render for the ears is matched to this
 
 store = BeatStore(os.getenv("STORAGE_DIR", "/tmp/ai-playback"))
 _locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)  # one fix at a time per beat
+_progress: dict[str, dict] = {}  # beat_id -> progress of its last fix (in memory)
 
 app = FastAPI(title="Beat Translation Agent")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -80,7 +83,12 @@ async def _run_fix(beat_id: str, note: str | None) -> FixResponse:
         audio, sr = store.load_original(beat_id)
         findings = [Finding.model_validate(f) for f in state["findings"]]
 
-        results = await agents.fix(audio, sr, findings, note=note)
+        tracker = _start_progress(beat_id)
+        try:
+            with progress.reporting(tracker):
+                results = await agents.fix(audio, sr, findings, note=note)
+        finally:
+            _progress[beat_id].update(running=False, stage="done")
 
         # The fixer numbers its options per run (v1, v2); prefix the round so ids stay unique.
         state["rounds"] = state.get("rounds", 0) + 1
@@ -98,6 +106,25 @@ async def _run_fix(beat_id: str, note: str | None) -> FixResponse:
     return FixResponse(beat_id=beat_id, status=status, options=options)
 
 
+def _start_progress(beat_id: str):
+    """Fresh progress record for a fix; returns the callback the fixer reports to."""
+    record = {"running": True, "round": 0, "max_rounds": None, "stage": "starting", "history": []}
+    _progress[beat_id] = record
+
+    def on_event(event: dict) -> None:
+        if event.get("stage") == "checked":
+            record["history"].append(
+                {
+                    "round": record["round"],
+                    "outcome": event.get("outcome"),
+                    "failing": event.get("failing", []),
+                }
+            )
+        record.update({k: event[k] for k in ("round", "max_rounds", "stage") if k in event})
+
+    return on_event
+
+
 def _loudness_match(audio: np.ndarray, sr: int) -> np.ndarray:
     """Same perceived loudness for every render, so 'after' can't win by being louder.
     Only for listening: downloads are never normalized."""
@@ -113,7 +140,11 @@ def _loudness_match(audio: np.ndarray, sr: int) -> np.ndarray:
 
 
 def _render(beat_id: str, version: str, device: str) -> Path:
-    """Simulated + loudness-matched WAV, cached on disk."""
+    """Loudness-matched, then simulated WAV, cached on disk.
+
+    The match happens BEFORE the device sim: before and after enter the device at the same
+    loudness, and what the device takes away (e.g. the 808 on a phone) stays audible.
+    Matching after the sim would turn a phone render with no 808 back up to full level."""
     path = store.render_path(beat_id, version, device)
     if not path.exists():
         src = (
@@ -122,8 +153,9 @@ def _render(beat_id: str, version: str, device: str) -> Path:
             else (store.version_path(beat_id, version))
         )
         audio, sr = store.load(src)
-        heard = audio if device == "full" else simulate(audio, sr, device)
-        path.write_bytes(encode_wav(_loudness_match(heard, sr), sr, subtype="PCM_16"))
+        matched = _loudness_match(audio, sr).astype(np.float32)
+        heard = matched if device == "full" else simulate(matched, sr, device)
+        path.write_bytes(encode_wav(heard, sr, subtype="PCM_16"))
     return path
 
 
@@ -190,6 +222,13 @@ async def analyze(
 async def fix(req: FixRequest):
     _require_beat(req.beat_id)
     return await _run_fix(req.beat_id, req.note)
+
+
+@app.get("/fix/progress/{beat_id}")
+def fix_progress(beat_id: str):
+    _require_beat(beat_id)
+    idle = {"running": False, "round": 0, "max_rounds": None, "stage": "idle", "history": []}
+    return _progress.get(beat_id, idle)
 
 
 @app.post("/approve")
