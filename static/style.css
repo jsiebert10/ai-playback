@@ -458,7 +458,6 @@ textarea::placeholder { color: var(--ink-3); }
 .option ol { margin: 0; padding-left: 18px; font-size: 15px; color: var(--ink-2); }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .check { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); }
-.tradeoff { font-size: 14px; color: var(--warn); }
 
 .decision { display: grid; gap: 16px; }
 body[data-stage="done"] .decision { display: none; }

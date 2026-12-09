@@ -96,10 +96,14 @@ const audio = {
   },
 
   async start(at) {
-    const buffer = await this.load(currentVersion(), state.device);
+    // start() awaits, so calls can overlap: only the newest one may play.
+    const gen = (this.gen = (this.gen || 0) + 1);
     this.stopSource();
+    const buffer = await this.load(currentVersion(), state.device);
     const ctx = this.context();
     await ctx.resume();
+    if (gen !== this.gen) return;
+    this.stopSource();
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(ctx.destination);
@@ -113,6 +117,7 @@ const audio = {
   },
 
   pause() {
+    this.gen = (this.gen || 0) + 1; // cancel a start() still loading
     this.offset = this.position();
     this.stopSource();
     this.playing = false;
@@ -132,6 +137,7 @@ const audio = {
   },
 
   reset() {
+    this.gen = (this.gen || 0) + 1;
     this.stopSource();
     this.playing = false;
     this.offset = 0;
@@ -347,8 +353,12 @@ function renderHeadline() {
   }
   const label = deviceLabel(state.device);
   if (devicePasses(ms, state.device)) {
-    return say(`${label} `, after ? "fixed." : "sounds right.", true,
-      after ? "Passes on this device now. Flip to Before to hear what changed." : "Nothing on this device crosses its limit.");
+    // "fixed" only if this device failed on the original; otherwise it just kept passing.
+    const wasFailing = state.findings.some((x) => x.device === state.device);
+    if (after && wasFailing) return say(`${label} `, "fixed.", true,
+      "Passes on this device now. Flip to Before to hear what changed.");
+    return say(`${label} `, after ? "still sounds right." : "sounds right.", true,
+      after ? "It passed before and still passes after the fix." : "Nothing on this device crosses its limit.");
   }
   const f = !after && state.findings.find((x) => x.device === state.device);
   say(`${label} `, after ? "still fails." : "fails.", false,
@@ -394,7 +404,7 @@ function renderFindings() {
     return;
   }
   for (const f of state.findings) {
-    const listen = () => { selectDevice(f.device); audio.seek(f.start_s); if (!audio.playing) audio.start(f.start_s); };
+    const listen = () => { selectDevice(f.device); audio.start(f.start_s); };
     const li = el(
       "li", { className: "finding", tabIndex: 0 },
       el("span", { className: "finding-text", textContent: f.description }),
@@ -447,7 +457,6 @@ function renderOptions(resp) {
       checks,
     );
     card.setAttribute("aria-pressed", String(opt.version_id === state.selected));
-    if (opt.tradeoff) card.append(el("p", { className: "tradeoff", textContent: opt.tradeoff }));
     card.onclick = () => selectOption(opt.version_id);
     box.append(card);
   }
@@ -499,6 +508,9 @@ function selectDevice(device) {
 
 function setMode(mode) {
   state.mode = mode;
+  // With more than one version, "After" says which one you're hearing.
+  $("ab-after").textContent = state.options.length > 1 && state.selected
+    ? versionName(state.selected).title : "After";
   $("ab-before").classList.toggle("active", mode === "before");
   $("ab-after").classList.toggle("active", mode === "after");
   $("ab-before").setAttribute("aria-pressed", String(mode === "before"));
@@ -516,6 +528,8 @@ function selectOption(versionId) {
   });
   preload();
   setMode("after");
+  $("timeline").scrollIntoView({ behavior: "smooth", block: "center" });
+  if (!audio.playing) audio.start(audio.position());
 }
 
 async function analyze() {
