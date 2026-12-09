@@ -1,0 +1,609 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T21:08:59Z",
+  "title": "Design System: Playback",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f7f6f3",
+        "oklch": "oklch(97.3% 0.004 91)",
+        "tonalRamp": [
+          "oklch(15% 0.001 91)",
+          "oklch(25% 0.002 91)",
+          "oklch(35% 0.003 91)",
+          "oklch(48% 0.004 91)",
+          "oklch(60% 0.004 91)",
+          "oklch(72% 0.003 91)",
+          "oklch(84% 0.002 91)",
+          "oklch(95% 0.001 91)"
+        ],
+        "cssVar": "--ground"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface White",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(25% 0.000 90)",
+          "oklch(35% 0.000 90)",
+          "oklch(48% 0.000 90)",
+          "oklch(60% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ],
+        "cssVar": "--surface"
+      },
+      "sunk": {
+        "role": "neutral",
+        "displayName": "Sunk",
+        "canonical": "#f1efea",
+        "oklch": "oklch(95.2% 0.007 89)",
+        "tonalRamp": [
+          "oklch(15% 0.001 89)",
+          "oklch(25% 0.003 89)",
+          "oklch(35% 0.004 89)",
+          "oklch(48% 0.007 89)",
+          "oklch(60% 0.007 89)",
+          "oklch(72% 0.005 89)",
+          "oklch(84% 0.003 89)",
+          "oklch(95% 0.001 89)"
+        ],
+        "cssVar": "--sunk"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e6e3dc",
+        "oklch": "oklch(91.6% 0.010 87)",
+        "tonalRamp": [
+          "oklch(15% 0.001 87)",
+          "oklch(25% 0.004 87)",
+          "oklch(35% 0.006 87)",
+          "oklch(48% 0.009 87)",
+          "oklch(60% 0.010 87)",
+          "oklch(72% 0.007 87)",
+          "oklch(84% 0.004 87)",
+          "oklch(95% 0.001 87)"
+        ],
+        "cssVar": "--line"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "#cfccc4",
+        "oklch": "oklch(84.5% 0.011 90)",
+        "tonalRamp": [
+          "oklch(15% 0.002 90)",
+          "oklch(25% 0.004 90)",
+          "oklch(35% 0.007 90)",
+          "oklch(48% 0.011 90)",
+          "oklch(60% 0.011 90)",
+          "oklch(72% 0.008 90)",
+          "oklch(84% 0.005 90)",
+          "oklch(95% 0.002 90)"
+        ],
+        "cssVar": "--line-strong"
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#1b1b1f",
+        "oklch": "oklch(22.4% 0.008 286)",
+        "tonalRamp": [
+          "oklch(15% 0.001 286)",
+          "oklch(25% 0.003 286)",
+          "oklch(35% 0.005 286)",
+          "oklch(48% 0.007 286)",
+          "oklch(60% 0.008 286)",
+          "oklch(72% 0.005 286)",
+          "oklch(84% 0.003 286)",
+          "oklch(95% 0.001 286)"
+        ],
+        "cssVar": "--ink"
+      },
+      "ink-hover": {
+        "role": "primary",
+        "displayName": "Ink Hover",
+        "canonical": "#33333a",
+        "oklch": "oklch(32.4% 0.012 286)",
+        "tonalRamp": [
+          "oklch(15% 0.002 286)",
+          "oklch(25% 0.005 286)",
+          "oklch(35% 0.008 286)",
+          "oklch(48% 0.012 286)",
+          "oklch(60% 0.012 286)",
+          "oklch(72% 0.009 286)",
+          "oklch(84% 0.005 286)",
+          "oklch(95% 0.002 286)"
+        ],
+        "cssVar": "--ink-hover"
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#5f5e66",
+        "oklch": "oklch(48.6% 0.013 292)",
+        "tonalRamp": [
+          "oklch(15% 0.002 292)",
+          "oklch(25% 0.005 292)",
+          "oklch(35% 0.008 292)",
+          "oklch(48% 0.012 292)",
+          "oklch(60% 0.013 292)",
+          "oklch(72% 0.009 292)",
+          "oklch(84% 0.005 292)",
+          "oklch(95% 0.002 292)"
+        ],
+        "cssVar": "--ink-2"
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#6a6970",
+        "oklch": "oklch(56.3% 0.012 292)",
+        "tonalRamp": [
+          "oklch(15% 0.002 292)",
+          "oklch(25% 0.005 292)",
+          "oklch(35% 0.008 292)",
+          "oklch(48% 0.012 292)",
+          "oklch(60% 0.012 292)",
+          "oklch(72% 0.009 292)",
+          "oklch(84% 0.005 292)",
+          "oklch(95% 0.002 292)"
+        ],
+        "cssVar": "--ink-3"
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Fixed-Sound Indigo",
+        "canonical": "#4f46e5",
+        "oklch": "oklch(51.1% 0.230 277)",
+        "tonalRamp": [
+          "oklch(15% 0.035 277)",
+          "oklch(25% 0.086 277)",
+          "oklch(35% 0.144 277)",
+          "oklch(48% 0.219 277)",
+          "oklch(60% 0.230 277)",
+          "oklch(72% 0.161 277)",
+          "oklch(84% 0.092 277)",
+          "oklch(95% 0.035 277)"
+        ],
+        "cssVar": "--accent"
+      },
+      "accent-soft": {
+        "role": "secondary",
+        "displayName": "Indigo Wash",
+        "canonical": "#eceafd",
+        "oklch": "oklch(94.4% 0.026 291)",
+        "tonalRamp": [
+          "oklch(15% 0.004 291)",
+          "oklch(25% 0.010 291)",
+          "oklch(35% 0.016 291)",
+          "oklch(48% 0.024 291)",
+          "oklch(60% 0.026 291)",
+          "oklch(72% 0.018 291)",
+          "oklch(84% 0.010 291)",
+          "oklch(95% 0.004 291)"
+        ],
+        "cssVar": "--accent-soft"
+      },
+      "fail": {
+        "role": "tertiary",
+        "displayName": "Fail Red",
+        "canonical": "#c8343a",
+        "oklch": "oklch(59.8% 0.195 23)",
+        "tonalRamp": [
+          "oklch(15% 0.029 23)",
+          "oklch(25% 0.073 23)",
+          "oklch(35% 0.122 23)",
+          "oklch(48% 0.186 23)",
+          "oklch(60% 0.195 23)",
+          "oklch(72% 0.137 23)",
+          "oklch(84% 0.078 23)",
+          "oklch(95% 0.029 23)"
+        ],
+        "cssVar": "--fail"
+      },
+      "fail-on-ink": {
+        "role": "tertiary",
+        "displayName": "Fail Red on Ink",
+        "canonical": "#ff8a8e",
+        "oklch": "oklch(76.2% 0.142 19)",
+        "tonalRamp": [
+          "oklch(15% 0.021 19)",
+          "oklch(25% 0.053 19)",
+          "oklch(35% 0.089 19)",
+          "oklch(48% 0.135 19)",
+          "oklch(60% 0.142 19)",
+          "oklch(72% 0.099 19)",
+          "oklch(84% 0.057 19)",
+          "oklch(95% 0.021 19)"
+        ],
+        "note": "Literal in style.css (.device.active .lamp); no custom property."
+      },
+      "pass": {
+        "role": "tertiary",
+        "displayName": "Pass Green",
+        "canonical": "#1a8f5a",
+        "oklch": "oklch(57.6% 0.128 157)",
+        "tonalRamp": [
+          "oklch(15% 0.019 157)",
+          "oklch(25% 0.048 157)",
+          "oklch(35% 0.080 157)",
+          "oklch(48% 0.122 157)",
+          "oklch(60% 0.128 157)",
+          "oklch(72% 0.090 157)",
+          "oklch(84% 0.051 157)",
+          "oklch(95% 0.019 157)"
+        ],
+        "cssVar": "--pass"
+      },
+      "pass-on-ink": {
+        "role": "tertiary",
+        "displayName": "Pass Green on Ink",
+        "canonical": "#5ad39a",
+        "oklch": "oklch(78.3% 0.137 160)",
+        "tonalRamp": [
+          "oklch(15% 0.021 160)",
+          "oklch(25% 0.051 160)",
+          "oklch(35% 0.086 160)",
+          "oklch(48% 0.130 160)",
+          "oklch(60% 0.137 160)",
+          "oklch(72% 0.096 160)",
+          "oklch(84% 0.055 160)",
+          "oklch(95% 0.021 160)"
+        ],
+        "note": "Literal in style.css (.device.active .lamp); no custom property."
+      },
+      "pass-soft": {
+        "role": "tertiary",
+        "displayName": "Pass Wash",
+        "canonical": "#e6f4ec",
+        "oklch": "oklch(95.5% 0.018 161)",
+        "tonalRamp": [
+          "oklch(15% 0.003 161)",
+          "oklch(25% 0.007 161)",
+          "oklch(35% 0.011 161)",
+          "oklch(48% 0.017 161)",
+          "oklch(60% 0.018 161)",
+          "oklch(72% 0.013 161)",
+          "oklch(84% 0.007 161)",
+          "oklch(95% 0.003 161)"
+        ],
+        "cssVar": "--pass-soft"
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Tradeoff Amber",
+        "canonical": "#b25e09",
+        "oklch": "oklch(57.0% 0.136 56)",
+        "tonalRamp": [
+          "oklch(15% 0.020 56)",
+          "oklch(25% 0.051 56)",
+          "oklch(35% 0.085 56)",
+          "oklch(48% 0.129 56)",
+          "oklch(60% 0.136 56)",
+          "oklch(72% 0.095 56)",
+          "oklch(84% 0.055 56)",
+          "oklch(95% 0.020 56)"
+        ],
+        "cssVar": "--warn"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Load-screen promise, once, before a beat is loaded."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The verdict once a beat is loaded; only the verdict word is coloured."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section titles such as \"Fixed version\"."
+      },
+      "title-sm": {
+        "displayName": "Title Small",
+        "purpose": "Option card names."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Sentence under the display line; max 44ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text and button labels (buttons at 500)."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Device pills, status lines, progress rounds, Details summary."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels above inputs, sentence case, ink-2."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Time readout and round numbers, tabular numerals."
+      },
+      "mono-sm": {
+        "displayName": "Mono Small",
+        "purpose": "Finding timestamps and measured values, tabular numerals."
+      }
+    },
+    "fonts": [
+      {
+        "family": "Geist",
+        "source": "static/fonts/geist-latin.woff2, geist-latin-ext.woff2",
+        "weights": "100 900 (variable)",
+        "display": "swap",
+        "preload": "geist-latin.woff2"
+      },
+      {
+        "family": "Geist Mono",
+        "source": "static/fonts/geist-mono-latin.woff2, geist-mono-latin-ext.woff2",
+        "weights": "100 900 (variable)",
+        "display": "swap"
+      }
+    ],
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "0 1px 2px rgba(27, 27, 31, .04), 0 4px 16px rgba(27, 27, 31, .05)",
+        "purpose": "Load card and player card only (--shadow)."
+      },
+      {
+        "name": "segment-lift",
+        "value": "0 1px 2px rgba(27, 27, 31, .08), 0 1px 1px rgba(27, 27, 31, .04)",
+        "purpose": "Active half of the Before/After toggle."
+      },
+      {
+        "name": "selection-ring",
+        "value": "0 0 0 3px var(--accent-soft)",
+        "purpose": "Focused fields and the selected option card, paired with an indigo border."
+      }
+    ],
+    "focus": {
+      "outline": "2px solid var(--accent)",
+      "outlineOffset": "2px",
+      "purpose": "Global :focus-visible; fields replace it with indigo border plus selection-ring."
+    },
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The one easing for every transition (--ease)."
+      },
+      {
+        "name": "duration-state",
+        "value": "150ms",
+        "purpose": "Hover, border, background and press."
+      },
+      {
+        "name": "duration-toggle",
+        "value": "200ms",
+        "purpose": "Before/After segments and the Details chevron."
+      },
+      {
+        "name": "duration-lamp",
+        "value": "400ms",
+        "purpose": "Status-dot colour change, staggered 80ms per device (--lamp-delay)."
+      },
+      {
+        "name": "vinyl-spin",
+        "value": "1.8s linear infinite",
+        "purpose": "Vinyl loader rotation; 6s under reduced motion."
+      },
+      {
+        "name": "round-blink",
+        "value": "1.2s ease-in-out infinite",
+        "purpose": "Current fix-round dot fades to 30%; off under reduced motion."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition-duration: 0s",
+        "purpose": "prefers-reduced-motion: all transitions instant."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Max-width query: 20px gutters, beat name hidden, scrolling device row, 96px waveform, stacked findings."
+      }
+    ],
+    "containers": [
+      {
+        "name": "topbar",
+        "value": "1120px"
+      },
+      {
+        "name": "page",
+        "value": "760px"
+      }
+    ],
+    "waveform": {
+      "barWidth": "2px",
+      "gap": "2px",
+      "before": "warm light grey (hard-coded in app.js drawWave)",
+      "after": "var(--accent)",
+      "region": "rgba(220, 61, 67, .07)",
+      "height": "120px (96px under 640px)"
+    },
+    "playful": {
+      "eq": [
+        "#4f46e5",
+        "#ec4899",
+        "#f59e0b",
+        "#10b981",
+        "#0ea5e9"
+      ],
+      "spring": "cubic-bezier(.34, 1.56, .64, 1)",
+      "wave": {
+        "before": [
+          "#1b1b1f",
+          "#c9c5bc"
+        ],
+        "after": [
+          "#4f46e5",
+          "#c9c5f6"
+        ]
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one ink-black action on screen (Analyze, Fix it, Approve, Download WAV).",
+      "html": "<button class=\"ds-btn-primary\">Fix it</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border:1px solid transparent; border-radius:10px; background:var(--ink, #1b1b1f); color:#fff; font:500 16px/1.55 'Geist', system-ui, sans-serif; cursor:pointer; transition: background .15s cubic-bezier(.16,1,.3,1), transform .15s cubic-bezier(.16,1,.3,1); } .ds-btn-primary:hover { background:var(--ink-hover, #33333a); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; } .ds-btn-primary:disabled { background:var(--sunk, #f1efea); color:var(--ink-3, #6a6970); cursor:not-allowed; transform:none; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White with a hairline border; every action that is not the main one.",
+      "html": "<button class=\"ds-btn-secondary\">Try again</button>",
+      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 20px; border:1px solid var(--line, #e6e3dc); border-radius:10px; background:var(--surface, #ffffff); color:var(--ink, #1b1b1f); font:500 16px/1.55 'Geist', system-ui, sans-serif; cursor:pointer; transition: border-color .15s cubic-bezier(.16,1,.3,1), transform .15s cubic-bezier(.16,1,.3,1); } .ds-btn-secondary:hover { border-color:var(--line-strong, #cfccc4); } .ds-btn-secondary:active { transform: translateY(1px); } .ds-btn-secondary:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Small transparent button for chrome actions such as New beat in the top bar.",
+      "html": "<button class=\"ds-btn-quiet\">New beat</button>",
+      "css": ".ds-btn-quiet { display:inline-flex; align-items:center; min-height:36px; padding:6px 14px; border:1px solid var(--line, #e6e3dc); border-radius:10px; background:transparent; color:var(--ink, #1b1b1f); font:500 14px/1.55 'Geist', system-ui, sans-serif; cursor:pointer; transition: background .15s cubic-bezier(.16,1,.3,1); } .ds-btn-quiet:hover { background:var(--surface, #ffffff); } .ds-btn-quiet:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; }"
+    },
+    {
+      "name": "Device Pills",
+      "kind": "nav",
+      "refersTo": "device-pill",
+      "description": "Device switcher and verdict in one: pill per device with a pass/fail dot; active pill is ink.",
+      "html": "<div class=\"ds-devices\" role=\"tablist\"><button class=\"ds-device\" style=\"color:#5f5e66\">Original</button><button class=\"ds-device ds-active\" aria-label=\"Phone: fails\"><span class=\"ds-lamp ds-fail\"></span>Phone</button><button class=\"ds-device\" aria-label=\"Earbuds: passes\"><span class=\"ds-lamp ds-pass\"></span>Earbuds</button><button class=\"ds-device\" aria-label=\"Car: fails\"><span class=\"ds-lamp ds-fail\"></span>Car</button></div>",
+      "css": ".ds-devices { display:flex; flex-wrap:wrap; gap:8px; } .ds-device { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:8px 16px 8px 14px; border:1px solid var(--line, #e6e3dc); border-radius:999px; background:var(--surface, #ffffff); color:var(--ink, #1b1b1f); font:500 15px/1.55 'Geist', system-ui, sans-serif; cursor:pointer; transition: background .15s cubic-bezier(.16,1,.3,1), border-color .15s cubic-bezier(.16,1,.3,1), color .15s cubic-bezier(.16,1,.3,1); } .ds-device:hover { border-color:var(--line-strong, #cfccc4); } .ds-device:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; } .ds-device.ds-active { background:var(--ink, #1b1b1f); border-color:var(--ink, #1b1b1f); color:#fff !important; } .ds-lamp { flex:none; width:9px; height:9px; border-radius:50%; background:var(--line-strong, #cfccc4); transition: background .4s cubic-bezier(.16,1,.3,1); } .ds-lamp.ds-fail { background:var(--fail, #c8343a); } .ds-lamp.ds-pass { background:var(--pass, #1a8f5a); } .ds-active .ds-lamp.ds-fail { background:#ff8a8e; } .ds-active .ds-lamp.ds-pass { background:#5ad39a; }"
+    },
+    {
+      "name": "Before/After Toggle",
+      "kind": "custom",
+      "refersTo": "segmented-track",
+      "description": "Segmented control in the transport row; After turns indigo when active.",
+      "html": "<div class=\"ds-ab\" role=\"group\" aria-label=\"Before or after the fix\"><button class=\"ds-ab-btn\">Before</button><button class=\"ds-ab-btn ds-active ds-after\">After</button></div>",
+      "css": ".ds-ab { display:inline-flex; padding:3px; background:var(--sunk, #f1efea); border-radius:10px; } .ds-ab-btn { min-height:36px; padding:6px 16px; border:0; border-radius:7px; background:transparent; color:var(--ink-2, #5f5e66); font:500 14px/1.55 'Geist', system-ui, sans-serif; cursor:pointer; transition: background .2s cubic-bezier(.16,1,.3,1), color .2s cubic-bezier(.16,1,.3,1), box-shadow .2s cubic-bezier(.16,1,.3,1); } .ds-ab-btn:hover { color:var(--ink, #1b1b1f); } .ds-ab-btn:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; } .ds-ab-btn.ds-active { background:var(--surface, #ffffff); color:var(--ink, #1b1b1f); box-shadow:0 1px 2px rgba(27,27,31,.08), 0 1px 1px rgba(27,27,31,.04); } .ds-ab-btn.ds-active.ds-after { color:var(--accent, #4f46e5); }"
+    },
+    {
+      "name": "Player Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White card with the one soft shadow: round play button, mono time, toggle, waveform with problem regions and playhead.",
+      "html": "<div class=\"ds-player\"><div class=\"ds-transport\"><button class=\"ds-play\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path d=\"M7 4.5v15l13-7.5z\" fill=\"currentColor\"/></svg></button><span class=\"ds-time\">0:42 / 1:30</span></div><div class=\"ds-wave\"><span class=\"ds-region\" style=\"left:30%;width:18%\"></span><span class=\"ds-playhead\" style=\"left:46%\"></span></div></div>",
+      "css": ".ds-player { padding:18px 20px 20px; background:var(--surface, #ffffff); border:1px solid var(--line, #e6e3dc); border-radius:14px; box-shadow:0 1px 2px rgba(27,27,31,.04), 0 4px 16px rgba(27,27,31,.05); } .ds-transport { display:flex; align-items:center; gap:14px; margin-bottom:16px; } .ds-play { display:grid; place-items:center; width:48px; height:48px; border:0; border-radius:50%; background:var(--ink, #1b1b1f); color:#fff; cursor:pointer; transition: background .15s cubic-bezier(.16,1,.3,1), transform .15s cubic-bezier(.16,1,.3,1); } .ds-play:hover { background:var(--ink-hover, #33333a); } .ds-play:active { transform:scale(.96); } .ds-play:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; } .ds-time { font:400 14px/1 'Geist Mono', ui-monospace, monospace; font-variant-numeric:tabular-nums; color:var(--ink-2, #5f5e66); } .ds-wave { position:relative; height:120px; background: repeating-linear-gradient(90deg, var(--accent, #4f46e5) 0 2px, transparent 2px 4px); -webkit-mask: linear-gradient(transparent 30%, #000 30% 70%, transparent 70%); mask: linear-gradient(transparent 30%, #000 30% 70%, transparent 70%); } .ds-region { position:absolute; top:0; bottom:0; background:rgba(220,61,67,.07); border-radius:6px; } .ds-playhead { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; border-radius:1px; background:var(--ink, #1b1b1f); }"
+    },
+    {
+      "name": "Select Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Labelled native select with a drawn chevron; indigo border and wash ring on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Demo beat</span><span class=\"ds-select-wrap\"><select class=\"ds-select\"><option>Pick a demo beat</option></select></span></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; max-width:320px; } .ds-label { font:500 13px/1.55 'Geist', system-ui, sans-serif; color:var(--ink-2, #5f5e66); } .ds-select-wrap { position:relative; display:block; } .ds-select-wrap::after { content:''; position:absolute; right:15px; top:50%; width:7px; height:7px; margin-top:-5px; border:solid var(--ink-3, #6a6970); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); pointer-events:none; } .ds-select { appearance:none; width:100%; min-height:44px; padding:9px 40px 9px 13px; border:1px solid var(--line, #e6e3dc); border-radius:10px; background:var(--surface, #ffffff); color:var(--ink, #1b1b1f); font:400 16px/1.55 'Geist', system-ui, sans-serif; cursor:pointer; transition: border-color .15s cubic-bezier(.16,1,.3,1), box-shadow .15s cubic-bezier(.16,1,.3,1); } .ds-select:hover { border-color:var(--line-strong, #cfccc4); } .ds-select:focus-visible { outline:none; border-color:var(--accent, #4f46e5); box-shadow:0 0 0 3px var(--accent-soft, #eceafd); }"
+    },
+    {
+      "name": "Option Card",
+      "kind": "card",
+      "refersTo": "option-card",
+      "description": "A fixed version to choose: name, steps, per-device dots, optional amber tradeoff; selected gets the indigo ring.",
+      "html": "<button class=\"ds-option ds-selected\"><span class=\"ds-option-head\"><span class=\"ds-option-name\">Option A</span><span class=\"ds-option-tag\">passes everywhere</span></span><span class=\"ds-checks\"><span class=\"ds-check\"><span class=\"ds-dot\"></span>Phone</span><span class=\"ds-check\"><span class=\"ds-dot\"></span>Earbuds</span><span class=\"ds-check\"><span class=\"ds-dot\"></span>Car</span><span class=\"ds-check\"><span class=\"ds-dot\"></span>Club</span></span><span class=\"ds-tradeoff\">The 808 is slightly quieter on the club system.</span></button>",
+      "css": ".ds-option { display:flex; flex-direction:column; align-items:stretch; gap:12px; width:300px; padding:18px 20px; background:var(--surface, #ffffff); border:1px solid var(--line, #e6e3dc); border-radius:14px; text-align:left; font:400 16px/1.55 'Geist', system-ui, sans-serif; color:var(--ink, #1b1b1f); cursor:pointer; transition: border-color .15s cubic-bezier(.16,1,.3,1), box-shadow .15s cubic-bezier(.16,1,.3,1); } .ds-option:hover { border-color:var(--line-strong, #cfccc4); } .ds-option:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; } .ds-option.ds-selected { border-color:var(--accent, #4f46e5); box-shadow:0 0 0 3px var(--accent-soft, #eceafd); } .ds-option-head { display:flex; align-items:baseline; justify-content:space-between; } .ds-option-name { font-size:17px; font-weight:600; } .ds-option-tag { font-size:13px; color:var(--ink-3, #6a6970); } .ds-checks { display:flex; flex-wrap:wrap; gap:6px 14px; } .ds-check { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--ink-2, #5f5e66); } .ds-dot { width:9px; height:9px; border-radius:50%; background:var(--pass, #1a8f5a); } .ds-tradeoff { font-size:14px; color:var(--warn, #b25e09); }"
+    },
+    {
+      "name": "Vinyl Loader",
+      "kind": "custom",
+      "description": "Brand motif: a small spinning record beside the status text while loading or fixing.",
+      "html": "<p class=\"ds-status\" role=\"status\"><span class=\"ds-vinyl\"></span>Fixing\u2026 12 s</p>",
+      "css": ".ds-status { display:flex; align-items:center; gap:12px; margin:0; font:400 15px/1.55 'Geist', system-ui, sans-serif; color:var(--ink, #1b1b1f); } .ds-vinyl { position:relative; flex:none; width:26px; height:26px; border-radius:50%; background: radial-gradient(circle, var(--ground, #f7f6f3) 0 6%, var(--accent, #4f46e5) 7% 30%, #111 31% 33%, transparent 34%), repeating-radial-gradient(circle, #1a1a1d 0 1.5px, #2c2c31 1.5px 2.5px); animation: ds-spin 1.8s linear infinite; } .ds-vinyl::before { content:''; position:absolute; left:50%; top:22%; width:2px; height:14%; margin-left:-1px; background:rgba(255,255,255,.8); border-radius:1px; } @keyframes ds-spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .ds-vinyl { animation-duration:6s; } }"
+    },
+    {
+      "name": "Approved Banner",
+      "kind": "card",
+      "refersTo": "done-banner",
+      "description": "Final state: pass-wash panel with a green dot, a bold line, Download WAV and Report.",
+      "html": "<div class=\"ds-done\"><span class=\"ds-done-dot\"></span><strong>Approved. Passes on all 4 devices.</strong><a class=\"ds-done-btn\" href=\"#\">Download WAV</a></div>",
+      "css": ".ds-done { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px 20px; background:var(--pass-soft, #e6f4ec); border-radius:14px; font:400 16px/1.55 'Geist', system-ui, sans-serif; color:var(--ink, #1b1b1f); } .ds-done strong { font-weight:600; margin-right:auto; } .ds-done-dot { width:10px; height:10px; border-radius:50%; background:var(--pass, #1a8f5a); } .ds-done-btn { display:inline-flex; align-items:center; min-height:44px; padding:10px 20px; border-radius:10px; background:var(--ink, #1b1b1f); color:#fff; font-weight:500; text-decoration:none; transition: background .15s cubic-bezier(.16,1,.3,1); } .ds-done-btn:hover { background:var(--ink-hover, #33333a); } .ds-done-btn:focus-visible { outline:2px solid var(--accent, #4f46e5); outline-offset:2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Listening Room",
+    "overview": "**Creative North Star: \"The Quiet Listening Room\"**\n\nPlayback is one calm column on warm paper. It tells a single story from top to bottom: which devices fail, hear it, fix it, hear it fixed. Everything that is not part of that story is either removed or folded away behind \"Details\". The screen holds a sentence-length verdict, a row of device pills with a coloured dot each, one player card, and one big ink-black button. Numbers exist, but only when asked for.\n\nThe look is simple and pleasing, in the user's words, with much less on the screen. White cards sit on a warm off-white ground with hairline borders and a soft, barely-there shadow. Type is one family, Geist, set large and tight for the verdict and plain for everything else. Colour is held back so that it can mean something: red and green are only ever verdicts, and a single indigo marks the fixed sound, the current selection and keyboard focus.\n\nThe system rejects the dashboard of panels, numbers and tabs, and it rejects themed dressing: no cultural, regional or genre themes (a durable brand commitment in PRODUCT.md, confirmed by the user). It replaces an earlier dark \"sound system\" world that the user turned down; nothing from that world carries over.",
+    "keyCharacteristics": [
+      "One centred column (760px), generous vertical space, nothing in a sidebar.",
+      "Warm off-white ground, white surfaces, hairline borders, one soft shadow.",
+      "Ink-black for the action, indigo for \"after\" and selection, red and green for verdicts only.",
+      "Geist for everything; Geist Mono only for times and measured values.",
+      "Rounded throughout: 14px cards, 10px controls, pill-shaped device switches, circular play button and dots.",
+      "Details on demand: findings and numbers live in a collapsed disclosure."
+    ],
+    "rules": [
+      {
+        "name": "The Ink Action Rule",
+        "body": "The thing to press is ink-black. Indigo is never a button fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Indigo Rule",
+        "body": "Indigo means the fixed sound, the current selection, or focus. If it marks anything else, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Verdict Colour Rule",
+        "body": "Red and green appear only where a measurement produced a pass or a fail. They are never decoration, never a brand colour, never a hover.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Geist for everything. Geist Mono only for times, round numbers and measured values, always with tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Every label, button and title is in sentence case. No uppercase, no letter-spaced captions.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Column Rule",
+        "body": "Nothing sits beside the story. No sidebars, no multi-panel dashboards; a second column appears only for the two option cards.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "One soft shadow, on the main cards. Never stack shadows to signal importance; use the ink button for that.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep one story per screen in one 760px column: verdict, devices, player, one action.",
+      "**Do** fill the single most important action with ink and keep every other button secondary or quiet.",
+      "**Do** use indigo only for the after sound, selection and focus.",
+      "**Do** use red and green only for measured fail and pass, and pair the colour with a label or aria text (a dot is never the only signal).",
+      "**Do** put numbers, metrics and timestamps behind Details, set in Geist Mono with tabular numerals.",
+      "**Do** use 14px corners for cards, 10px for controls, full rounding for device pills and dots.",
+      "**Do** write labels, buttons and verdicts in plain sentence case.",
+      "**Do** honour reduced motion: instant transitions, no blinking."
+    ],
+    "donts": [
+      "**Don't** build a dashboard of panels, numbers and tabs on the first view.",
+      "**Don't** add cultural, regional or genre themes, textures or motifs.",
+      "**Don't** return to the dark sound-system look (black ground, cream poster capitals, yellow enamel); the user rejected it.",
+      "**Don't** introduce a second accent hue or use indigo as a button fill.",
+      "**Don't** use red or green for branding, decoration or hover states.",
+      "**Don't** stack or darken shadows to show importance; the main cards carry one soft shadow and that is all.",
+      "**Don't** use uppercase or letter-spaced labels.",
+      "**Don't** use gradients on surfaces; the vinyl record is the only gradient, because it draws a physical object."
+    ]
+  }
+}

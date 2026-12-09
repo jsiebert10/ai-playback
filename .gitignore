@@ -229,6 +229,9 @@ data/**/*.mp3
 data/**/*.flac
 data/**/*.aiff
 !data/irs/**
+# Angel's own demo beats ship with the app (the commercial reference beats never do)
+!data/demo_beats/trap_*.wav
+!data/demo_beats/reggaeton_*.wav
 # Real reference beats and stems (commercial tracks, local testing only)
 beats/
 outputs/

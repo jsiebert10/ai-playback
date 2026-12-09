@@ -39,7 +39,7 @@ All values are in dB and compare two parts of the same beat.
 | Device | Metric | Passes if | Limit | What it means |
 |---|---|---|---|---|
 | phone | `808_energy_survival` | value ≥ limit | -20 | How loud the bass is on the phone (70–250 Hz) vs everything else the phone plays |
-| phone | `808_note_survival` | value ≥ limit | -33.5 | Whether the 808's *notes* can still be heard on the phone. Ignores the kick, which has no pitch and doesn't hold |
+| phone | `808_note_survival` | value ≥ limit | -35.5 | How much of the beat's *own* 808 the phone still plays (its harmonics on the phone vs the 808 note itself), so a busy mix doesn't fail a healthy 808. A clean sub with no saturation fails. Ignores the kick, which has no pitch and doesn't hold |
 | earbuds | `harsh_peak_3_6khz` | value ≤ limit | 5 | Loudest band in 3–6 kHz vs the 1–2 kHz level |
 | car | `low_end_over_kick` | value ≤ limit | 23.2 | 40–80 Hz vs 200 Hz–2 kHz |
 | club | `mono_level_loss` | value ≤ limit | 10 | Worst band (200 Hz–8 kHz) loss when summed to mono |
