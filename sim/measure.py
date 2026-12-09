@@ -15,8 +15,11 @@ energies. All metrics are in dB:
                          In kick-heavy reggaeton (badbo, problemon) the kick fills 70-250 Hz
                          and this metric barely moves: see 808_note_survival.
     808_note_survival    phone sim: the 808's notes (harmonics above the local floor, held for
-                         most of the window) vs the rest of what the phone plays. Catches the
-                         kick-heavy case 808_energy_survival misses (badbo).
+                         half the window) vs the 808 note itself in the original: how much of
+                         the beat's OWN 808 a phone still plays. Compared with the 808, not
+                         with the rest of the mix, so a busy mix doesn't fail a healthy 808
+                         and a sparse one doesn't hide a weak one. Catches a sub with no
+                         harmonics (no saturation), also in kick-heavy reggaeton (badbo).
     harsh_peak_3_6khz    earbuds sim: loudest third-octave in 3-6 kHz vs the 1-2 kHz level
                          (both as energy per Hz).
     low_end_over_kick    car sim: 40-80 Hz vs 200 Hz-2 kHz.
@@ -45,7 +48,7 @@ EPS = 1e-20
 # single quiet second shouldn't flag a healthy 808.
 SMOOTH_WINDOWS = {"808_energy_survival": 5, "808_note_survival": 5}
 NOTE_NFFT, NOTE_HOP = 8192, 2048  # ~186 ms frames (5.4 Hz bins) every ~46 ms
-NOTE_SUSTAIN_PCT = 30  # a note must hold in ~70% of a window's frames (kick hits don't)
+NOTE_SUSTAIN_PCT = 50  # a note must hold in half of a window's frames (kick hits don't)
 NOTE_FLOOR = 1e-4  # values bottom out at -40 dB when no bass note comes through
 
 
@@ -199,8 +202,8 @@ def _bass_masking(w: _Window) -> float | None:
 def _808_note_survival(
     orig: np.ndarray, sim: np.ndarray, sr: int, starts: list[int], win: int, applies: list[bool]
 ) -> list[float | None]:
-    """Phone sim: how much of the 808's NOTES still come out of the phone, vs the rest of
-    what the phone plays (250 Hz-4 kHz).
+    """Phone sim: how much of the 808's NOTES still come out of the phone, vs the 808 note
+    itself (its fundamental) in the original.
 
     Every ~46 ms: find the 808 note (strongest peak in 30-130 Hz of the original), then on the
     phone take the energy sticking out ABOVE the local floor at that note's harmonics in
@@ -210,31 +213,62 @@ def _808_note_survival(
     """
     if len(orig) < NOTE_NFFT:
         return [None] * len(starts)
-    stft = {"fs": sr, "nperseg": NOTE_NFFT, "noverlap": NOTE_NFFT - NOTE_HOP}
-    f, t, z_orig = signal.stft(orig.mean(axis=1), **stft)
-    _, _, z_sim = signal.stft(sim.mean(axis=1), **stft)
-    p_orig, p_sim = np.abs(z_orig) ** 2, np.abs(z_sim) ** 2
-    df = f[1] - f[0]
-    sub = np.flatnonzero((f >= 30) & (f < 130))
-    rest = p_sim[(f >= 250) & (f < 4000)].sum(axis=0)
-    notes = np.zeros(len(t))
-    for j in range(len(t)):
-        f0 = sub[np.argmax(p_orig[sub, j])] * df
-        for k in range(max(1, int(np.ceil(70 / f0))), int(300 // f0) + 1):
-            c = round(k * f0 / df)
-            peak = p_sim[c - 1 : c + 2, j].max()
-            floor = np.median(np.r_[p_sim[c - 6 : c - 2, j], p_sim[c + 3 : c + 7, j]])
-            notes[j] += max(0.0, peak - floor)
+    t, notes, fund = _note_frames(orig, sim, sr)
     out: list[float | None] = []
     for s, ok in zip(starts, applies, strict=True):
         sel = (t * sr >= s) & (t * sr < s + win)
         if not ok or not sel.any():
             out.append(None)
             continue
-        den = float(np.median(rest[sel]))
+        den = float(np.median(fund[sel]))
         num = float(np.percentile(notes[sel], NOTE_SUSTAIN_PCT))
         out.append(_db(num + NOTE_FLOOR * den, den))
     return out
+
+
+def _note_frames(
+    orig: np.ndarray, sim: np.ndarray, sr: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per ~46 ms frame: time, the 808's harmonics heard on the device, the 808 note itself."""
+    stft = {"fs": sr, "nperseg": NOTE_NFFT, "noverlap": NOTE_NFFT - NOTE_HOP}
+    f, t, z_orig = signal.stft(orig.mean(axis=1), **stft)
+    _, _, z_sim = signal.stft(sim.mean(axis=1), **stft)
+    p_orig, p_sim = np.abs(z_orig) ** 2, np.abs(z_sim) ** 2
+    df = f[1] - f[0]
+    sub = np.flatnonzero((f >= 30) & (f < 130))
+    notes = np.zeros(len(t))
+    fund = np.zeros(len(t))  # the 808 note itself, in the original
+    for j in range(len(t)):
+        i0 = sub[np.argmax(p_orig[sub, j])]
+        f0 = i0 * df
+        fund[j] = p_orig[i0 - 1 : i0 + 2, j].sum()
+        for k in range(max(1, int(np.ceil(70 / f0))), int(300 // f0) + 1):
+            c = round(k * f0 / df)
+            peak = p_sim[c - 1 : c + 2, j].max()
+            floor = np.median(np.r_[p_sim[c - 6 : c - 2, j], p_sim[c + 3 : c + 7, j]])
+            notes[j] += max(0.0, peak - floor)
+    return t, notes, fund
+
+
+def phone_808_level(audio: np.ndarray, sr: int) -> float | None:
+    """How loud the 808 comes out of the phone, in dB, with the beat at TARGET_LUFS.
+
+    Not a pass/fail metric: the fixer compares it before and after a fix, so a fix that
+    makes the 808 quieter on the phone (e.g. a low cut for car/club) gets caught even when
+    808_note_survival goes UP because the sub was cut too. None: too short or no 808.
+    """
+    orig = normalize(audio.astype(np.float64), sr)
+    if len(orig) < NOTE_NFFT:
+        return None
+    try:
+        sim = simulate(orig.astype(np.float32), sr, "phone").astype(np.float64)
+    except ValueError:  # sample rate too low for the phone filters (test fixtures only)
+        return None
+    _, notes, fund = _note_frames(orig, sim, sr)
+    has_808 = fund > 1e-3 * fund.max() if fund.max() > 0 else np.zeros(len(fund), bool)
+    if not has_808.any():
+        return None
+    return float(10 * np.log10(np.median(notes[has_808]) + EPS))
 
 
 METRICS: dict[str, Callable[[_Window], float | None]] = {

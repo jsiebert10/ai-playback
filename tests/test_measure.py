@@ -21,8 +21,9 @@ CATCHES = {
     "badbo": ALL,
     "deiv": ALL,
 }
-# Devices a flaw may ALSO fail on besides its own (bass_masking is "too much bass" on club).
-ALSO_FAILS = {"boomy_low_end": {"club"}}
+# Devices a flaw may ALSO fail on besides its own (bass_masking is "too much bass" on club;
+# on the phone, a boosted sub with no harmonics is mostly bass the phone can't play).
+ALSO_FAILS = {"boomy_low_end": {"club", "phone"}}
 
 
 def _load(name, flaws=()):

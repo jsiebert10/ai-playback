@@ -24,19 +24,24 @@ from agents.llm import structured
 from contracts import DEVICES, Finding, FixOption, Measurement
 from sandbox import run_fix
 from sim import measure
+from sim.measure import phone_808_level
 
 log = logging.getLogger(__name__)
 
 MAX_ROUNDS = int(os.getenv("FIXER_MAX_ROUNDS", "4"))
 SANDBOX_TIMEOUT_S = float(os.getenv("FIXER_SANDBOX_TIMEOUT_S", "60"))
+# A fix may not make the 808 quieter on the phone, even if the phone still passes: cutting lows
+# for car/club thins a sub-heavy 808 that was already borderline to the ear.
+MAX_PHONE_808_DROP_DB = 1.0
 
 # What each metric means, so the generator knows what to change. Unknown metrics still work,
 # the model just gets less help. Source: docs/AUDIO_INTEGRATION.md (audio workstream).
 METRIC_HELP = {
     "808_energy_survival": "phone: bass level (70-250 Hz) vs everything else the phone plays; "
     "higher is better. The phone high-passes at 200 Hz, so a pure sub 808 disappears.",
-    "808_note_survival": "phone: whether the 808's held notes are audible on the phone; higher "
-    "is better. Needs 808 harmonics above ~200 Hz (saturation/distortion adds them).",
+    "808_note_survival": "phone: how much of the beat's own 808 the phone still plays (its "
+    "harmonics on the phone vs the 808 note itself); higher is better. A clean sub has no "
+    "harmonics above ~200 Hz and vanishes: band-limited saturation adds them.",
     "harsh_peak_3_6khz": "earbuds: loudest 3-6 kHz band vs the 1-2 kHz level; lower is better.",
     "low_end_over_kick": "car: 40-80 Hz vs 200 Hz-2 kHz; lower is better.",
     "mono_level_loss": "club: worst level loss (200 Hz-8 kHz) when L and R are summed to mono; "
@@ -60,6 +65,9 @@ Rules:
 - Never remove or replace musical content: no deleting the 808 or the sub, no silence, no new
   sounds. Your output is compared with the original and rejected if a band or the rhythm is
   gone, even when every device check passes.
+- Whenever you cut or shelve the low end, also add light band-limited saturation to the 808
+  (harmonics above ~200 Hz) so it stays audible on the phone. The 808 may not get quieter on
+  the phone than in the original; a version that does is rejected.
 - Prefer musical, targeted moves (band-limited saturation for phone translation, narrow EQ
   cuts, mid/side processing for mono problems) over global ones.
 - End with a safety gain so the peak stays at or below 0.98.
@@ -159,7 +167,17 @@ async def measure_all(audio: np.ndarray, sr: int) -> list[Measurement]:
     return [m for ms in per_device for m in ms]
 
 
-async def run_round(audio: np.ndarray, sr: int, prompt: str) -> Attempt:
+def phone_808_drop(before_level: float | None, audio: np.ndarray, sr: int) -> float:
+    """How many dB quieter the 808 comes out of the phone after the fix (0 if not measurable)."""
+    after = phone_808_level(audio, sr)
+    if before_level is None or after is None:
+        return 0.0
+    return before_level - after
+
+
+async def run_round(
+    audio: np.ndarray, sr: int, prompt: str, phone_808_before: float | None = None
+) -> Attempt:
     try:
         plan = await structured(SYSTEM, prompt, FixPlan)
     except Exception as e:
@@ -174,7 +192,15 @@ async def run_round(audio: np.ndarray, sr: int, prompt: str) -> Attempt:
         return Attempt(
             plan=plan, error=f"do-no-harm check failed, the beat did not survive:\n{reasons}"
         )
-    return Attempt(plan=plan, audio=result.audio, retest=await measure_all(result.audio, sr))
+    retest = await measure_all(result.audio, sr)
+    drop = await asyncio.to_thread(phone_808_drop, phone_808_before, result.audio, sr)
+    if drop > MAX_PHONE_808_DROP_DB:
+        return Attempt(
+            plan=plan,
+            error=f"the 808 got {drop:.1f} dB quieter on the phone than in the original. "
+            "Keep the low cut, but add band-limited saturation so the 808's harmonics come through.",
+        )
+    return Attempt(plan=plan, audio=result.audio, retest=retest)
 
 
 def tradeoff_text(a: Attempt) -> str:
@@ -199,10 +225,11 @@ async def fix(
 ) -> list[tuple[FixOption, np.ndarray]]:
     """Fix-and-retest loop. 1 option if it passes everywhere, else up to 2 with a tradeoff."""
     before = await measure_all(audio, sr)
+    phone_808 = await asyncio.to_thread(phone_808_level, audio, sr)
     attempts: list[Attempt] = []
     for round_no in range(1, MAX_ROUNDS + 1):
         progress.report(round=round_no, max_rounds=MAX_ROUNDS, stage="writing")
-        attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, note))
+        attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, note), phone_808)
         attempts.append(attempt)
         log.info("fixer round %d: %s", round_no, attempt.error or f"score {attempt.score}")
         progress.report(

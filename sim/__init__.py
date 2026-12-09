@@ -23,10 +23,15 @@ THRESHOLDS: dict[Device, list[Threshold]] = {
         # clean worst -17.8 (deiv), deiv+harsh_hats -17.9 | pure_808 -22.8 (synth reggaeton),
         # -26.1 (deiv) [~2 dB each side].
         Threshold(metric="808_energy_survival", unit="dB", limit=-20.0, direction="min"),
-        # The 808's held notes on the phone. Catches pure_808 on kick-heavy reggaeton (badbo).
-        # clean worst -31.3 (badbo), badbo+harsh_hats -31.5 | pure_808 -37.2 (badbo) [~2 dB].
-        # Known gap: pure_808 on problemon (its 808 has almost nothing a phone can play).
-        Threshold(metric="808_note_survival", unit="dB", limit=-33.5, direction="min"),
+        # How much of the beat's OWN 808 the phone plays (its harmonics on the phone vs the
+        # 808 note itself), so a busy mix doesn't fail a healthy 808. Tuned by ear on Angel's
+        # real-phone pairs, normal vs harmonics removed (beats/excerpts/for_real_phone,
+        # beats/test): normal worst -34.5 (trap) | cut best -35.8 (reggaeton, saturation
+        # off), -35.9 (badbo top cut). Synthetic flaws: deiv+pad_phase_flip -35.2 passes;
+        # boomy_low_end on deiv (-36.0) also fails here: a huge sub with no harmonics really
+        # is mostly bass a phone can't play. Margins are thin (0.3-1 dB): retune on new beats.
+        # Known gap: pure_808 on problemon (-27.1) passes.
+        Threshold(metric="808_note_survival", unit="dB", limit=-35.5, direction="min"),
     ],
     # clean worst 3.9 (badbo) | harsh_hats best 6.2 (deiv) [~1 dB each side].
     "earbuds": [Threshold(metric="harsh_peak_3_6khz", unit="dB", limit=5.0, direction="max")],
