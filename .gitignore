@@ -237,3 +237,6 @@ beats/
 outputs/
 uploads/
 .DS_Store
+
+# Raw eval runs; only the reviewed markdown report is committed
+eval/results/*.json
