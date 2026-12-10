@@ -6,7 +6,10 @@ This compares the fixed beat with the ORIGINAL and rejects versions that destroy
 
 - level: the whole beat got much quieter (silence)
 - bands: a band that mattered in the original lost a lot more than the others (808 deleted).
-  Bands may go UP freely: adding harmonics so the 808 reads on a phone is a real fix.
+- overdone: a band that was already strong in the original rose a lot more than the others.
+  That is what an over-driven saturator does: the kick's body (160-640 Hz) gets crunched and
+  sounds like clipping. Weak bands may still rise freely, so a pure-sine 808 can get the
+  harmonics it lacks.
 - rhythm: the loudness envelope no longer follows the original (noise, a sine, a new beat)
 
 Measured on the 808 demo beat: a real LLM fix drops no band (min -0.2 dB) and keeps the
@@ -21,6 +24,11 @@ MAX_LEVEL_DROP_DB = 20.0
 MAX_BAND_DROP_DB = 15.0  # vs the median change across bands, so plain gain is fine.
 # An EQ cut (-8 dB at 4.5 kHz) stays well inside it; deleting the 808 drops 40-80 Hz by 34 dB.
 BAND_FLOOR_DB = -40.0  # bands this far below the loudest one in the original are ignored
+# A strong band (within 20 dB of the loudest) may rise at most this much vs the median change.
+# On Angel's trap beat the real 808 sits +5 dB above its sub-only version at 160-320 Hz; an
+# over-driven fix (drive 12) that crunched the kick sat at +9.
+MAX_BAND_RISE_DB = 7.0
+STRONG_BAND_DB = -20.0
 MIN_ENVELOPE_CORR = 0.8
 ENVELOPE_HOP_S = 0.05
 # Octave-ish bands from 40 Hz: a gentle rumble filter below 40 Hz is a legit move.
@@ -65,6 +73,13 @@ def damage(original: np.ndarray, fixed: np.ndarray, sr: int) -> list[str]:
         if keep and rel < -MAX_BAND_DROP_DB:
             problems.append(
                 f"{lo}-{hi} Hz lost {-rel:.0f} dB vs the rest of the mix (content removed)"
+            )
+    strong = _db(bo) - _db(bo.max()) > STRONG_BAND_DB
+    for lo, hi, rel, keep in zip(BAND_EDGES_HZ, BAND_EDGES_HZ[1:], relative, strong, strict=False):
+        if keep and rel > MAX_BAND_RISE_DB:
+            problems.append(
+                f"{lo}-{hi} Hz rose {rel:.0f} dB vs the rest of the mix, more than "
+                f"{MAX_BAND_RISE_DB:g} dB (overdone: sounds distorted, e.g. a crunched kick)"
             )
 
     eo, ef = _envelope_db(o, sr), _envelope_db(f, sr)

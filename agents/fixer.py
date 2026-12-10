@@ -65,6 +65,17 @@ Rules:
 - Whenever you cut or shelve the low end, also add light band-limited saturation to the 808
   (harmonics above ~200 Hz) so it stays audible on the phone. The 808 may not get quieter on
   the phone than in the original; a version that does is rejected.
+- The kick shares the low end with the 808. Hard saturation of everything below ~150 Hz
+  (drive 8+) crunches the kick and sounds like clipping. Low-pass the source around 100 Hz
+  before you saturate it and keep the drive moderate (tanh drive 3-6). Then set the blend so
+  the check passes. A band that was already strong may rise up to 7 dB; more than that is
+  rejected as overdone.
+- Aim to pass each check by 1-3 dB, not by 10+ dB (that is far more than the device needs, and
+  the producer hears it). If a check still fails after your last attempt, change the amount
+  decisively (e.g. double the harmonic blend), not by a few percent. If a version was rejected
+  as overdone, lower it by about a third.
+- If the producer left notes, they come first: change what they asked for. A version that
+  ignores a note is wrong even if every check passes.
 - Prefer musical, targeted moves (band-limited saturation for phone translation, narrow EQ
   cuts) over global ones.
 - End with a safety gain so the peak stays at or below 0.98.
@@ -120,11 +131,29 @@ def describe(m: Measurement) -> str:
     )
 
 
+Feedback = tuple[list[str], str]  # (recipe of a version the producer rejected, their note)
+
+
 def build_prompt(
-    findings: list[Finding], before: list[Measurement], attempts: list[Attempt], note: str | None
+    findings: list[Finding],
+    before: list[Measurement],
+    attempts: list[Attempt],
+    feedback: list[Feedback],
 ) -> str:
     metrics = sorted({m.metric for m in before})
-    parts = [
+    parts = []
+    if feedback:
+        parts += [
+            "THE PRODUCER LISTENED AND REJECTED EARLIER VERSIONS. Their notes come first: change",
+            "what they ask for, while still passing every device.",
+            *(
+                f'- Rejected version: {"; ".join(recipe) or "(recipe unknown)"}\n'
+                f'  Producer\'s note: "{note}"'
+                for recipe, note in feedback
+            ),
+            "",
+        ]
+    parts += [
         "Problems found on the original beat:",
         *(
             f"- {f.device}, {f.start_s:g}-{f.end_s:g}s: {f.description} "
@@ -138,8 +167,6 @@ def build_prompt(
         "What the metrics mean:",
         *(f"- {name}: {METRIC_HELP.get(name, 'no description')}" for name in metrics),
     ]
-    if note:
-        parts += ["", f'The producer rejected the previous version with this note: "{note}"']
     for i, a in enumerate(attempts, 1):
         parts += [
             "",
@@ -218,15 +245,26 @@ def pick_tradeoff(ran: list[Attempt]) -> list[Attempt]:
 
 
 async def fix(
-    audio: np.ndarray, sr: int, findings: list[Finding], note: str | None = None
+    audio: np.ndarray,
+    sr: int,
+    findings: list[Finding],
+    note: str | None = None,
+    feedback: list[Feedback] | None = None,
 ) -> list[tuple[FixOption, np.ndarray]]:
-    """Fix-and-retest loop. 1 option if it passes everywhere, else up to 2 with a tradeoff."""
+    """Fix-and-retest loop. 1 option if it passes everywhere, else up to 2 with a tradeoff.
+
+    `feedback`: every version the producer rejected (its recipe) with their note, oldest first.
+    `note` alone (no recipe) is still accepted and added to it.
+    """
+    feedback = list(feedback or [])
+    if note and not any(n == note for _, n in feedback):
+        feedback.append(([], note))
     before = await measure_all(audio, sr)
     phone_808 = await asyncio.to_thread(phone_808_level, audio, sr)
     attempts: list[Attempt] = []
     for round_no in range(1, MAX_ROUNDS + 1):
         progress.report(round=round_no, max_rounds=MAX_ROUNDS, stage="writing")
-        attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, note), phone_808)
+        attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, feedback), phone_808)
         attempts.append(attempt)
         log.info("fixer round %d: %s", round_no, attempt.error or f"score {attempt.score}")
         progress.report(

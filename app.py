@@ -87,7 +87,7 @@ def _require_version(beat_id: str, state: dict, version_id: str) -> None:
         raise HTTPException(404, f"Unknown version_id {version_id!r} for this beat")
 
 
-async def _run_fix(beat_id: str, note: str | None) -> FixResponse:
+async def _run_fix(beat_id: str, note: str | None, feedback: list | None = None) -> FixResponse:
     """Run the fixer on the ORIGINAL beat and store every option it returns."""
     async with _locks[beat_id]:
         state = store.load_state(beat_id)
@@ -99,7 +99,7 @@ async def _run_fix(beat_id: str, note: str | None) -> FixResponse:
         tracker = _start_progress(beat_id)
         try:
             with progress.reporting(tracker):
-                results = await agents.fix(audio, sr, findings, note=note)
+                results = await agents.fix(audio, sr, findings, note=note, feedback=feedback)
         finally:
             _progress[beat_id].update(running=False, stage="done")
 
@@ -265,7 +265,13 @@ async def reject(req: RejectRequest):
     _require_version(req.beat_id, state, req.version_id)
     state["notes"].append({"version_id": req.version_id, "note": req.note})
     store.save_state(req.beat_id, state)
-    return await _run_fix(req.beat_id, req.note)
+    # Every rejected version's recipe goes back with its note, so the fixer knows what to change.
+    feedback = [
+        (state["options"].get(n["version_id"], {}).get("recipe", []), n["note"])
+        for n in state["notes"]
+        if n["note"]
+    ]
+    return await _run_fix(req.beat_id, req.note, feedback)
 
 
 # --- reading results ---

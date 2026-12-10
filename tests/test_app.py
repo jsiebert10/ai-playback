@@ -111,9 +111,9 @@ def test_reject_reruns_the_fixer_with_the_note(client, monkeypatch):
     seen = {}
     real_fix = server.agents.fix
 
-    async def spy(audio, sr, findings, note=None):
-        seen["note"] = note
-        return await real_fix(audio, sr, findings, note=note)
+    async def spy(audio, sr, findings, note=None, feedback=None):
+        seen["note"], seen["feedback"] = note, feedback
+        return await real_fix(audio, sr, findings, note=note, feedback=feedback)
 
     monkeypatch.setattr(server.agents, "fix", spy)
     r = client.post(
@@ -121,6 +121,8 @@ def test_reject_reruns_the_fixer_with_the_note(client, monkeypatch):
     )
     assert r.status_code == 200
     assert seen["note"] == "808 too distorted"
+    rejected_recipe = client.get(f"/beats/{beat_id}").json()["options"][vid]["recipe"]
+    assert seen["feedback"] == [(rejected_recipe, "808 too distorted")]  # what was rejected, why
     assert r.json()["options"][0]["version_id"].startswith("r2-")  # new round, new id
     state = client.get(f"/beats/{beat_id}").json()
     assert state["notes"] == [{"version_id": vid, "note": "808 too distorted"}]
@@ -184,7 +186,7 @@ def test_fix_progress_is_tracked_per_beat(client, monkeypatch):
     seen_mid_run = {}
     real_fix = server.agents.fix
 
-    async def reporting_fix(audio, sr, findings, note=None):
+    async def reporting_fix(audio, sr, findings, note=None, feedback=None):
         progress.report(round=1, max_rounds=3, stage="writing")
         progress.report(stage="checked", outcome="fails", failing=["car"])
         progress.report(round=2, max_rounds=3, stage="testing")
@@ -201,3 +203,10 @@ def test_fix_progress_is_tracked_per_beat(client, monkeypatch):
     # [0] is ours; the real fixer (no LLM in tests) appends its own rounds after it
     assert done["history"][0] == {"round": 1, "outcome": "fails", "failing": ["car"]}
     assert client.get("/fix/progress/nope").status_code == 404
+
+
+def test_page_css_and_js_are_revalidated_not_reused_from_cache(client):
+    for path in ("/", "/static/style.css", "/static/app.js"):
+        r = client.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/health").headers

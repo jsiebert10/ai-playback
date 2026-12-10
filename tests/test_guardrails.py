@@ -54,3 +54,13 @@ def test_real_fixes_pass(fixed):
 def test_destroyed_beats_are_caught(fixed, reason):
     problems = damage(BEAT, fixed, SR)
     assert any(reason in p for p in problems), problems
+
+
+def test_overdriven_band_is_caught_but_new_harmonics_are_not():
+    """A strong band pushed way up (a crunched kick) is overdone; harmonics out of silence aren't."""
+    body = 0.3 * np.sin(2 * np.pi * 220 * t) * _pulse  # a kick body that's already in the mix
+    beat = np.stack([_808 + body + _hats] * 2, axis=1).astype(np.float32)
+    crunched = np.stack([_808 + 4 * body + _hats] * 2, axis=1)  # +12 dB on 160-320 Hz
+    crunched = (crunched / np.abs(crunched).max() * 0.98).astype(np.float32)
+    assert any("rose" in p for p in damage(beat, crunched, SR))
+    assert damage(BEAT, saturate_808(BEAT), SR) == []  # pure sine 808: harmonics from nothing

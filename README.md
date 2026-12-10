@@ -71,13 +71,13 @@ A few decisions worth knowing about:
 
 ## Results
 
-Evaluation over 3 real beats × 6 cases (clean, each of the 3 flaws on its own, and two combinations), 3 runs each, 54 runs in total. Full report: [`eval/results/20261210-013206.md`](eval/results/20261210-013206.md).
+Evaluation over 3 real beats × 6 cases (clean, each of the 3 flaws on its own, and two combinations), 3 runs each, 54 runs in total. Full report: [`eval/results/20261210-021947.md`](eval/results/20261210-021947.md).
 
 | pass@1 | pass@3 | pass^3 | Detection recall | Unbacked findings | Fix passes on all 3 devices | Cost per beat | Fix time |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 83% | 89% | 72% | 86% | 0% | 92% | $0.05 avg | 41 s avg |
+| 89% | 89% | 89% | 86% | 0% | 100% | $0.05 avg | 35 s avg |
 
-A run counts as a pass when the flawed device is flagged, nothing unbacked is flagged, and the approved fix passes on all 3 devices without damaging the beat. The main miss is the pure-sub 808 flaw on one reggaeton beat (`problemon`), on its own and combined with boomy bass: its 808 already has almost nothing a phone speaker can play, so cutting it down to the sub barely changes what the phone outputs. No fix broke a device that was already passing.
+A run counts as a pass when the flawed device is flagged, nothing unbacked is flagged, and the approved fix passes on all 3 devices without damaging the beat. The main miss is the pure-sub 808 flaw on one reggaeton beat (`problemon`), on its own and combined with boomy bass: its 808 already has almost nothing a phone speaker can play, so cutting it down to the sub barely changes what the phone outputs. Every flaw that was detected got fixed on all 3 devices, in every run, and no fix broke a device that was already passing.
 
 ## Run it locally
 

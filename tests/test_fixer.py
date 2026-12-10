@@ -140,6 +140,17 @@ def test_the_producer_note_reaches_the_generator(generator):
     assert '"too distorted"' in generator.prompts[0]
 
 
+def test_rejected_recipe_and_note_come_first_in_the_prompt(generator):
+    generator.plans = [set_to(0.3)]
+    feedback = [(["saturate the 808, drive 12"], "the kick sounds like it's clipping")]
+    asyncio.run(fixer.fix(BEAT, SR, FINDINGS, feedback=feedback))
+    prompt = generator.prompts[0]
+    assert prompt.startswith("THE PRODUCER LISTENED")
+    assert "saturate the 808, drive 12" in prompt
+    assert "the kick sounds like it's clipping" in prompt
+    assert prompt.index("clipping") < prompt.index("Problems found on the original beat")
+
+
 def test_never_modifies_the_input(generator):
     generator.plans = [set_to(0.3)]
     before = BEAT.copy()
