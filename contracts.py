@@ -15,8 +15,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Device = Literal["phone", "earbuds", "car", "club"]
-DEVICES: tuple[Device, ...] = ("phone", "earbuds", "car", "club")
+Device = Literal["phone", "earbuds", "car"]
+DEVICES: tuple[Device, ...] = ("phone", "earbuds", "car")
 
 Severity = Literal["low", "medium", "high"]
 
@@ -78,11 +78,11 @@ class Finding(BaseModel):
 
 
 class FixOption(BaseModel):
-    """One fixed version of the beat, re-tested on all four devices."""
+    """One fixed version of the beat, re-tested on every device."""
 
     version_id: str
     recipe: list[str]  # producer terms: "saturate the 808 band, low drive", "-2 dB at 60 Hz"
-    retest: list[Measurement]  # all four devices, after the fix
+    retest: list[Measurement]  # every device, after the fix
     tradeoff: str | None = None  # set only when no version passes everywhere
 
     @property

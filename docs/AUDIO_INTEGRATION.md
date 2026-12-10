@@ -1,5 +1,7 @@
 # Audio layer: integration notes
 
+> Update: the club device (and its `mono_level_loss` / `bass_masking` metrics and the `pad_phase_flip` flaw) was removed. Playback now tests phone, earbuds and car only.
+
 Issues #3, #4, #5 · Owner: Angel · For Integration 1 (#13)
 
 ## TL;DR
@@ -7,7 +9,7 @@ Issues #3, #4, #5 · Owner: Angel · For Integration 1 (#13)
 - `from sim import simulate, measure, THRESHOLDS, WINDOW_S` now runs the real implementation. The signatures in `contracts.py` are unchanged.
 - **The phone now has 2 metrics**: `808_energy_survival` (unchanged name) and a new one, `808_note_survival`. The agents in `agents/device.py` iterate over whatever `measure()` returns, so they need no change. Anything that hard-codes "one metric per device" (the UI, for example) should loop instead.
 - Demo beats for the grader: `uv run python -m eval.make_demo_beats` writes them to `data/demo_beats/`. **Ben:** WAVs there are git-ignored, so run this in the Docker build (see below).
-- `measure()` on all 4 devices takes about 0.3 s for a 12 s beat and about 0.5 s for 20 s.
+- `measure()` on all 3 devices takes about 0.3 s for a 12 s beat and about 0.5 s for 20 s.
 
 ## API
 
@@ -30,7 +32,6 @@ ms = measure("phone", audio, sr)           # list[Measurement], one per metric i
 | phone | mono sum, 200 Hz high-pass (24 dB/oct), gentle roll-off above 10 kHz |
 | earbuds | +4 dB bump around 4.5 kHz (simple approximation, not an AutoEq curve yet) |
 | car | +7 dB around 60 Hz (40–80 Hz) |
-| club | exact mono sum `0.5 * (L + R)` on both channels |
 
 ## Metrics and limits (`sim/measure.py`, `sim/__init__.py`)
 
@@ -42,8 +43,6 @@ All values are in dB and compare two parts of the same beat.
 | phone | `808_note_survival` | value ≥ limit | -35.5 | How much of the beat's *own* 808 the phone still plays (its harmonics on the phone vs the 808 note itself), so a busy mix doesn't fail a healthy 808. A clean sub with no saturation fails. Ignores the kick, which has no pitch and doesn't hold |
 | earbuds | `harsh_peak_3_6khz` | value ≤ limit | 5 | Loudest band in 3–6 kHz vs the 1–2 kHz level |
 | car | `low_end_over_kick` | value ≤ limit | 23.2 | 40–80 Hz vs 200 Hz–2 kHz |
-| club | `mono_level_loss` | value ≤ limit | 10 | Worst band (200 Hz–8 kHz) loss when summed to mono |
-| club | `bass_masking` | value ≤ limit | 18.5 | 40–120 Hz vs 300 Hz–3 kHz |
 
 **Why two phone metrics:** in kick-heavy reggaeton the kick fills the same range as the 808's audible part, so the loudness metric doesn't notice when the 808 disappears. The notes metric catches that case. The loudness metric is better on very deep trap 808s. The phone fails if either one fails.
 
@@ -68,9 +67,8 @@ FLAWS["pure_808"].device                              # -> "phone": the device i
 | Flaw | What it does | Fails on |
 |---|---|---|
 | `pure_808` | 808 reduced to sub only (below 70 Hz) | phone |
-| `pad_phase_flip` | pad cancels completely in mono | club |
 | `harsh_hats` | +8 dB on the hats around 4 kHz | earbuds |
-| `boomy_low_end` | +10 dB on the 808 around 50 Hz | car (and club `bass_masking`) |
+| `boomy_low_end` | +10 dB on the 808 around 50 Hz | car (and the phone on sub-heavy beats) |
 
 ## Demo beats (`eval/make_demo_beats.py`)
 
@@ -80,10 +78,10 @@ uv run python -m eval.make_demo_beats          # or: --out some/dir
 
 | File | Should fail on |
 |---|---|
-| `808_vanishes_on_phone.wav` | phone only (grader tasks 1 and 2) |
+| `808_vanishes_on_phone.wav` | phone only |
 | `808_vanishes_on_phone_clean.wav` | nothing |
-| `pad_cancels_in_mono.wav` | club only (grader task 3) |
-| `pad_cancels_in_mono_clean.wav` | nothing |
+| `harsh_hats_on_earbuds.wav` | earbuds only |
+| `harsh_hats_on_earbuds_clean.wav` | nothing |
 
 - They're built from the synthetic beats, so there are no licensing issues. The output is byte-identical every run, in 16-bit WAV format.
 - **Docker (#12):** add a build step after installing dependencies, for example `RUN uv run python -m eval.make_demo_beats`.

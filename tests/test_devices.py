@@ -85,21 +85,6 @@ def test_phone_is_mono():
     assert np.array_equal(out[:, 0], out[:, 1])
 
 
-@pytest.mark.parametrize(("name", "beat"), BEATS, ids=BEAT_IDS)
-def test_club_is_exact_mono_sum(name, beat):
-    audio, sr = beat
-    out = simulate(audio, sr, "club")
-    assert np.array_equal(out[:, 0], out[:, 1])
-    expected = (0.5 * (audio[:, 0].astype(np.float64) + audio[:, 1])).astype(np.float32)
-    np.testing.assert_array_equal(out[:, 0], expected)
-
-
-def test_club_cancels_opposite_polarity():
-    x = _sine(1000)
-    x[:, 1] *= -1
-    assert np.max(np.abs(simulate(x, SR, "club"))) < 1e-7
-
-
 def test_earbuds_peak_near_4_5khz():
     rel = _gain_db("earbuds", 4500) - _gain_db("earbuds", 500)
     assert rel == pytest.approx(4.0, abs=0.3)

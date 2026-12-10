@@ -8,7 +8,6 @@ const DEVICES = [
   { id: "phone", label: "Phone", short: "Phone" },
   { id: "earbuds", label: "Earbuds", short: "Earbuds" },
   { id: "car", label: "Car", short: "Car" },
-  { id: "club", label: "Club", short: "Club" },
   { id: "full", label: "Original", short: "Original" },
 ];
 const deviceLabel = (id) => DEVICES.find((d) => d.id === id)?.label || id;
@@ -18,8 +17,6 @@ const METRICS = {
   "808_energy_survival": "808 survival",
   harsh_peak_3_6khz: "Harshness 3–6 kHz",
   low_end_over_kick: "Low end over kick",
-  mono_level_loss: "Mono level loss",
-  bass_masking: "Bass masking",
   "808_note_survival": "808 note survival",
 };
 const metricLabel = (m) => METRICS[m] || m.replaceAll("_", " ");
@@ -347,8 +344,8 @@ function renderHeadline() {
 
   if (state.device === "full") {
     if (!failing.length) return say("", after ? "Passes everywhere." : "Translates everywhere.", true,
-      after ? "This version passes on all 4 devices." : "No device has a problem with this beat.");
-    return say(`${failing.length} of 4 devices `, "fail", false,
+      after ? "This version passes on all 3 devices." : "No device has a problem with this beat.");
+    return say(`${failing.length} of 3 devices `, "fail", false,
       `${after ? "Still failing after this fix" : "Failing"}: ${failing.map((d) => d.label).join(", ")}. This is the mix as it is, with no device.`);
   }
   const label = deviceLabel(state.device);
@@ -554,7 +551,7 @@ async function analyze() {
   renderTabs();
 
   $("analyze-btn").disabled = true;
-  setStatus("load-status", "Listening on 4 devices…", false, true);
+  setStatus("load-status", "Listening on 3 devices…", false, true);
   try {
     const resp = await api("/analyze", { method: "POST", body: form });
     Object.assign(state, {
@@ -592,7 +589,7 @@ async function analyze() {
 const STAGES = {
   starting: "starting the fixer",
   writing: "writing audio code",
-  testing: "running it in the sandbox, re-testing all 4 devices",
+  testing: "running it in the sandbox, re-testing all 3 devices",
   checked: "checking the result",
 };
 

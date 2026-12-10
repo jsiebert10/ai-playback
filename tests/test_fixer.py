@@ -1,8 +1,8 @@
 """Fixer loop with a fake generator and a fake measure; the sandbox runs for real.
 
 The fake measure reads the beat's first sample as a code for which devices pass:
-0.3 -> everything passes, 0.1 -> only the club fails, 0.2 -> only the phone fails,
-anything else (e.g. the original, 0.05) -> phone and club fail. The fake fixes only touch
+0.3 -> everything passes, 0.1 -> only the car fails, 0.2 -> only the phone fails,
+anything else (e.g. the original, 0.05) -> phone and car fail. The fake fixes only touch
 that first sample, so the do-no-harm guardrail sees the beat intact.
 """
 
@@ -60,7 +60,7 @@ BROKEN = FixPlan(recipe=["broken"], code="def process(audio, sr):\n    return au
 
 def fake_measure(device, audio, sr):
     code = round(float(audio[0, 0]), 2)
-    fails = {0.3: set(), 0.1: {"club"}, 0.2: {"phone"}}.get(code, {"phone", "club"})
+    fails = {0.3: set(), 0.1: {"car"}, 0.2: {"phone"}}.get(code, {"phone", "car"})
     value = -30.0 if device in fails else 0.0
     th = Threshold(metric=f"{device}_m", unit="dB", limit=-20, direction="min")
     windows = [WindowValue(start_s=0, end_s=2, value=value)]
@@ -110,7 +110,7 @@ def test_code_errors_go_back_to_the_generator(generator):
 def test_retest_failures_go_back_to_the_generator(generator):
     generator.plans = [set_to(0.1), set_to(0.3)]
     run()
-    assert "club club_m: FAILS" in generator.prompts[1]
+    assert "car car_m: FAILS" in generator.prompts[1]
     assert "phone phone_m: passes" in generator.prompts[1]
 
 
@@ -138,6 +138,17 @@ def test_the_producer_note_reaches_the_generator(generator):
     generator.plans = [set_to(0.3)]
     run(note="too distorted")
     assert '"too distorted"' in generator.prompts[0]
+
+
+def test_rejected_recipe_and_note_come_first_in_the_prompt(generator):
+    generator.plans = [set_to(0.3)]
+    feedback = [(["saturate the 808, drive 12"], "the kick sounds like it's clipping")]
+    asyncio.run(fixer.fix(BEAT, SR, FINDINGS, feedback=feedback))
+    prompt = generator.prompts[0]
+    assert prompt.startswith("THE PRODUCER LISTENED")
+    assert "saturate the 808, drive 12" in prompt
+    assert "the kick sounds like it's clipping" in prompt
+    assert prompt.index("clipping") < prompt.index("Problems found on the original beat")
 
 
 def test_never_modifies_the_input(generator):
@@ -173,7 +184,7 @@ def test_reports_each_round_to_whoever_listens(generator):
     assert all(e["max_rounds"] == 3 for e in rounds)
     assert [(e["outcome"], e["failing"]) for e in checked] == [
         ("error", []),
-        ("fails", ["club"]),
+        ("fails", ["car"]),
         ("passed", []),
     ]
 
@@ -181,3 +192,34 @@ def test_reports_each_round_to_whoever_listens(generator):
 def test_reporting_is_off_by_default(generator):
     generator.plans = [set_to(0.3)]
     run()  # no listener: report() must be a no-op
+
+
+def test_at_strength_blends_between_original_and_fix():
+    original = np.full((4, 2), 0.1, np.float32)
+    fixed = np.full((4, 2), 0.3, np.float32)
+    assert np.allclose(fixer.at_strength(original, fixed, 0.5), 0.2)
+    assert fixer.at_strength(original, fixed, 1.0) is fixed
+    assert np.allclose(fixer.at_strength(original, fixed, 2.0), 0.5)
+    loud = fixer.at_strength(original, np.full((4, 2), 0.9, np.float32), 2.0)
+    assert np.max(np.abs(loud)) <= 0.98 + 1e-6  # never clips
+
+
+def test_dial_in_picks_the_gentlest_strength_that_passes(monkeypatch):
+    original = np.zeros((10, 2), np.float32)
+    fixed = np.full((10, 2), 0.1, np.float32)
+
+    async def fake_measure_all(audio, sr):  # passes once the fix is at >= 1.25x
+        ok = float(audio[0, 0]) >= 0.124
+        th = Threshold(metric="m", unit="dB", limit=0, direction="min")
+        return [
+            Measurement(
+                device="phone",
+                threshold=th,
+                windows=[WindowValue(start_s=0, end_s=1, value=1.0 if ok else -1.0)],
+            )
+        ]
+
+    monkeypatch.setattr(fixer, "measure_all", fake_measure_all)
+    monkeypatch.setattr(fixer, "damage", lambda *a: [])
+    k, audio, retest = asyncio.run(fixer.dial_in(original, SR, fixed, None))
+    assert k == 1.25 and np.allclose(audio, 0.125) and retest[0].passed

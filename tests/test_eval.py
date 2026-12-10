@@ -75,15 +75,15 @@ def run(case="c", expected=("phone",), **kw) -> RunResult:
 
 def test_dataset_has_every_flaw_set_for_both_styles():
     cases = synthetic_cases()
-    assert len(cases) == 14
-    assert len({c.name for c in cases}) == 14
+    assert len(cases) == 12
+    assert len({c.name for c in cases}) == 12
     by_name = {c.name: c for c in cases}
     assert by_name["trap/clean"].expected == frozenset()
     assert by_name["trap/pure_808"].expected == {"phone"}
     assert by_name["reggaeton/pure_808+boomy_low_end"].expected == {"phone", "car"}
 
 
-@pytest.mark.parametrize("name", ["trap/pure_808", "reggaeton/pad_phase_flip"])
+@pytest.mark.parametrize("name", ["trap/pure_808", "reggaeton/harsh_hats"])
 def test_cases_fail_where_their_label_says(name):
     """The silver labels must agree with the real measurements, or the eval is meaningless."""
     from sim import measure
@@ -92,7 +92,7 @@ def test_cases_fail_where_their_label_says(name):
     audio, sr = case.load()
     failing = {
         m.device
-        for d in ("phone", "earbuds", "car", "club")
+        for d in ("phone", "earbuds", "car")
         for m in measure(d, audio, sr)
         if not m.passed
     }
@@ -103,32 +103,32 @@ def test_cases_fail_where_their_label_says(name):
 
 
 def test_detection():
-    d = check_detection([finding("phone"), finding("club")], {"phone", "car"}, [])
-    assert d.caught == {"phone"} and d.missed == {"car"} and d.false_positives == {"club"}
+    d = check_detection([finding("phone"), finding("earbuds")], {"phone", "car"}, [])
+    assert d.caught == {"phone"} and d.missed == {"car"} and d.false_positives == {"earbuds"}
     assert not d.ok
     assert check_detection([], set(), []).ok  # clean beat, nothing flagged
 
 
 def test_a_measured_failure_outside_the_label_is_collateral_not_a_false_positive():
-    """boomy_low_end is labeled car, but it also fails the club's bass_masking for real."""
-    before = [measurement("car", False), measurement("club", False), measurement("phone", True)]
-    d = check_detection([finding("car"), finding("club")], {"car"}, before)
-    assert d.ok and d.collateral == {"club"} and not d.false_positives
+    """boomy_low_end is labeled car, but on a sub-heavy beat it also fails the phone for real."""
+    before = [measurement("car", False), measurement("phone", False), measurement("earbuds", True)]
+    d = check_detection([finding("car"), finding("phone")], {"car"}, before)
+    assert d.ok and d.collateral == {"phone"} and not d.false_positives
 
 
 def test_measured_failures_the_agent_left_out_are_dropped():
-    before = [measurement("car", False), measurement("club", False)]
+    before = [measurement("car", False), measurement("earbuds", False)]
     d = check_detection([finding("car")], {"car"}, before)
-    assert d.ok and d.dropped == {"club"} and d.measured == {"car", "club"}
+    assert d.ok and d.dropped == {"earbuds"} and d.measured == {"car", "earbuds"}
 
 
 def test_fix_check_spots_regressions_and_harm():
-    before = [measurement("phone", False), measurement("club", True)]
+    before = [measurement("phone", False), measurement("car", True)]
     after = FixOption(
-        version_id="v1", recipe=[], retest=[measurement("phone", True), measurement("club", False)]
+        version_id="v1", recipe=[], retest=[measurement("phone", True), measurement("car", False)]
     )
     c = check_fix(before, after, harm=[])
-    assert not c.passes_everywhere and c.regressions == {"club"} and not c.ok
+    assert not c.passes_everywhere and c.regressions == {"car"} and not c.ok
 
     good = FixOption(version_id="v1", recipe=[], retest=[measurement("phone", True)])
     assert check_fix(before, good, harm=[]).ok

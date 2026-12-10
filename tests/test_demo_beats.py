@@ -9,8 +9,8 @@ from sim import measure
 EXPECTED = {
     "808_vanishes_on_phone.wav": {"phone"},
     "808_vanishes_on_phone_clean.wav": set(),
-    "pad_cancels_in_mono.wav": {"club"},
-    "pad_cancels_in_mono_clean.wav": set(),
+    "harsh_hats_on_earbuds.wav": {"earbuds"},
+    "harsh_hats_on_earbuds_clean.wav": set(),
 }
 
 

@@ -60,6 +60,19 @@ app = FastAPI(title="Beat Translation Agent")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.middleware("http")
+async def revalidate_frontend(request, call_next):
+    """Browsers must check the page, CSS and JS with the server before reusing a cached copy.
+
+    Without this, a visitor who saw an older deploy keeps the old CSS/JS next to the new page.
+    The server still answers 304 when nothing changed, so it costs almost nothing.
+    """
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # --- helpers ---
 
 
@@ -74,7 +87,7 @@ def _require_version(beat_id: str, state: dict, version_id: str) -> None:
         raise HTTPException(404, f"Unknown version_id {version_id!r} for this beat")
 
 
-async def _run_fix(beat_id: str, note: str | None) -> FixResponse:
+async def _run_fix(beat_id: str, note: str | None, feedback: list | None = None) -> FixResponse:
     """Run the fixer on the ORIGINAL beat and store every option it returns."""
     async with _locks[beat_id]:
         state = store.load_state(beat_id)
@@ -86,7 +99,7 @@ async def _run_fix(beat_id: str, note: str | None) -> FixResponse:
         tracker = _start_progress(beat_id)
         try:
             with progress.reporting(tracker):
-                results = await agents.fix(audio, sr, findings, note=note)
+                results = await agents.fix(audio, sr, findings, note=note, feedback=feedback)
         finally:
             _progress[beat_id].update(running=False, stage="done")
 
@@ -252,7 +265,13 @@ async def reject(req: RejectRequest):
     _require_version(req.beat_id, state, req.version_id)
     state["notes"].append({"version_id": req.version_id, "note": req.note})
     store.save_state(req.beat_id, state)
-    return await _run_fix(req.beat_id, req.note)
+    # Every rejected version's recipe goes back with its note, so the fixer knows what to change.
+    feedback = [
+        (state["options"].get(n["version_id"], {}).get("recipe", []), n["note"])
+        for n in state["notes"]
+        if n["note"]
+    ]
+    return await _run_fix(req.beat_id, req.note, feedback)
 
 
 # --- reading results ---
@@ -348,3 +367,12 @@ def _pass_table(measurements: list[Measurement]) -> list[str]:
 
 def _ts(seconds: float) -> str:
     return f"{int(seconds // 60)}:{int(seconds % 60):02d}"
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    # Locally: `uv run app.py` -> http://localhost:8000. With $PORT set (e.g. Cloud Run), listen
+    # on every interface on that port instead.
+    port = os.getenv("PORT")
+    uvicorn.run(app, host="0.0.0.0" if port else "127.0.0.1", port=int(port or 8000))

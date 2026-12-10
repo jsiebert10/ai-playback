@@ -1,4 +1,4 @@
-"""Device agents (issue #6): one per device, all four run in parallel.
+"""Device agents (issue #6): one per device, all three run in parallel.
 
 Each agent measures the beat on its device (deterministic, in code), groups the failing
 windows into time ranges, and asks the LLM to turn those ranges into findings a producer
@@ -21,7 +21,6 @@ WHAT_EACH_DEVICE_HEARS = {
     "phone": "a small phone speaker: almost no bass below ~150 Hz, so 808s and kicks can vanish",
     "earbuds": "earbuds: close to the ear, so harsh 3-6 kHz peaks (hi-hats, snares) hurt",
     "car": "a car: cabin resonance boosts the low end, so bass can get boomy and bury the kick",
-    "club": "a mono club system: stereo parts can cancel out and the bass can mask the kick",
 }
 
 SYSTEM = """You are the {device} agent. You check how a reggaeton or trap beat sounds on {hears}.

@@ -15,15 +15,14 @@ from eval.inject import FLAWS
 # Flaw sets per style. The two combos are the interesting ones:
 #  - pure_808 + boomy_low_end: the car vs phone clash from the design (cut the sub for the car,
 #    keep the 808 audible on the phone), the one place where fixes interfere.
-#  - pad_phase_flip + harsh_hats: two independent fixes in one pass.
+#  - harsh_hats + boomy_low_end: two independent fixes in one pass (earbuds and car).
 FLAW_SETS: tuple[tuple[str, ...], ...] = (
     (),
     ("pure_808",),
-    ("pad_phase_flip",),
     ("harsh_hats",),
     ("boomy_low_end",),
     ("pure_808", "boomy_low_end"),
-    ("pad_phase_flip", "harsh_hats"),
+    ("harsh_hats", "boomy_low_end"),
 )
 
 

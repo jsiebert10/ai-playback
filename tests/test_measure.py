@@ -21,9 +21,9 @@ CATCHES = {
     "badbo": ALL,
     "deiv": ALL,
 }
-# Devices a flaw may ALSO fail on besides its own (bass_masking is "too much bass" on club;
-# on the phone, a boosted sub with no harmonics is mostly bass the phone can't play).
-ALSO_FAILS = {"boomy_low_end": {"club", "phone"}}
+# Devices a flaw may ALSO fail on besides its own: on the phone, a boosted sub with no
+# harmonics is mostly bass the phone can't play.
+ALSO_FAILS = {"boomy_low_end": {"phone"}}
 
 
 def _load(name, flaws=()):
@@ -89,7 +89,7 @@ def test_tiny_and_empty_input(device):
 def test_input_untouched_and_bad_shape():
     audio, sr = make_beat("trap")
     before = audio.copy()
-    measure("club", audio, sr)
+    measure("car", audio, sr)
     assert np.array_equal(audio, before)
     with pytest.raises(ValueError):
         measure("phone", np.zeros(1000, dtype=np.float32), SR)

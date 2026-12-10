@@ -27,9 +27,8 @@ THRESHOLDS: dict[Device, list[Threshold]] = {
         # 808 note itself), so a busy mix doesn't fail a healthy 808. Tuned by ear on Angel's
         # real-phone pairs, normal vs harmonics removed (beats/excerpts/for_real_phone,
         # beats/test): normal worst -34.5 (trap) | cut best -35.8 (reggaeton, saturation
-        # off), -35.9 (badbo top cut). Synthetic flaws: deiv+pad_phase_flip -35.2 passes;
-        # boomy_low_end on deiv (-36.0) also fails here: a huge sub with no harmonics really
-        # is mostly bass a phone can't play. Margins are thin (0.3-1 dB): retune on new beats.
+        # off), -35.9 (badbo top cut). boomy_low_end on deiv (-36.0) also fails here: a huge
+        # sub with no harmonics really is mostly bass a phone can't play. Margins are thin (0.3-1 dB): retune on new beats.
         # Known gap: pure_808 on problemon (-27.1) passes.
         Threshold(metric="808_note_survival", unit="dB", limit=-35.5, direction="min"),
     ],
@@ -38,13 +37,6 @@ THRESHOLDS: dict[Device, list[Threshold]] = {
     # clean worst 19.9, non-boomy flaws up to 22.3 (synth reggaeton pure_808) | boomy best
     # 24.2 (problemon) [~1 dB each side].
     "car": [Threshold(metric="low_end_over_kick", unit="dB", limit=23.2, direction="max")],
-    "club": [
-        # clean worst 4.8 (deiv, a wide mix) | pad_phase_flip best 19.7 (problemon) [5+ dB].
-        Threshold(metric="mono_level_loss", unit="dB", limit=10.0, direction="max"),
-        # clean worst 17.4 (problemon) | boomy best 19.4, pad_phase_flip best 16.7 [~1 dB].
-        # boomy_low_end also fails here (too much bass vs mids on a club system).
-        Threshold(metric="bass_masking", unit="dB", limit=18.5, direction="max"),
-    ],
 }
 
 

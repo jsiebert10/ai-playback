@@ -23,10 +23,6 @@ energies. All metrics are in dB:
     harsh_peak_3_6khz    earbuds sim: loudest third-octave in 3-6 kHz vs the 1-2 kHz level
                          (both as energy per Hz).
     low_end_over_kick    car sim: 40-80 Hz vs 200 Hz-2 kHz.
-    mono_level_loss      stereo original vs its mono sum, per third-octave band (200 Hz-8 kHz),
-                         worst band. A quiet pad that cancels in mono barely moves the
-                         whole-mix level but clearly shows up in the bands where it plays.
-    bass_masking         club sim: 40-120 Hz vs 300 Hz-3 kHz.
 """
 
 from collections.abc import Callable
@@ -186,19 +182,6 @@ def _low_end_over_kick(w: _Window) -> float | None:
     return _db(w.energy("sim", "stereo", 40, 80), w.energy("sim", "stereo", 200, 2000))
 
 
-def _mono_level_loss(w: _Window) -> float | None:
-    bands = _third_octaves(200, 8000)
-    stereo = [w.energy("orig", "stereo", lo, hi) for lo, hi in bands]
-    mono = [w.energy("orig", "mono", lo, hi) for lo, hi in bands]
-    floor = 1e-4 * max(stereo)  # ignore bands more than 40 dB below the loudest one
-    losses = [_db(s, m) for s, m in zip(stereo, mono, strict=True) if s > floor]
-    return max(losses) if losses else None
-
-
-def _bass_masking(w: _Window) -> float | None:
-    return _db(w.energy("sim", "mono", 40, 120), w.energy("sim", "mono", 300, 3000))
-
-
 def _808_note_survival(
     orig: np.ndarray, sim: np.ndarray, sr: int, starts: list[int], win: int, applies: list[bool]
 ) -> list[float | None]:
@@ -254,7 +237,7 @@ def phone_808_level(audio: np.ndarray, sr: int) -> float | None:
     """How loud the 808 comes out of the phone, in dB, with the beat at TARGET_LUFS.
 
     Not a pass/fail metric: the fixer compares it before and after a fix, so a fix that
-    makes the 808 quieter on the phone (e.g. a low cut for car/club) gets caught even when
+    makes the 808 quieter on the phone (e.g. a low cut for the car) gets caught even when
     808_note_survival goes UP because the sub was cut too. None: too short or no 808.
     """
     orig = normalize(audio.astype(np.float64), sr)
@@ -275,8 +258,6 @@ METRICS: dict[str, Callable[[_Window], float | None]] = {
     "808_energy_survival": _808_energy_survival,
     "harsh_peak_3_6khz": _harsh_peak_3_6khz,
     "low_end_over_kick": _low_end_over_kick,
-    "mono_level_loss": _mono_level_loss,
-    "bass_masking": _bass_masking,
 }
 
 # Metrics that need the whole beat (short frames across window edges), not one window.

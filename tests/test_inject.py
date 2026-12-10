@@ -4,7 +4,6 @@ import pytest
 from eval.beatgen import PEAK, make_beat
 from eval.inject import FLAWS, apply_flaws, stem_for
 from eval.real_beats import BEATS_DIR, REAL_BEATS, STEM_NAMES, load_real_beat
-from sim import simulate
 
 HAVE_REAL = all((BEATS_DIR / f"{s}_{n}.wav").exists() for s in REAL_BEATS for n in STEM_NAMES)
 real_only = pytest.mark.skipif(not HAVE_REAL, reason="real beats not present in beats/")
@@ -64,14 +63,6 @@ def test_pure_808_removes_bass_harmonics(name, stems, sr):
 
 
 @pytest.mark.parametrize(("name", "stems", "sr"), SOURCES, ids=SOURCE_IDS)
-def test_pad_phase_flip_cancels_in_mono(name, stems, sr):
-    pad = stem_for(stems, "pad")
-    flipped = apply_flaws(stems, sr, ["pad_phase_flip"])[pad].astype(np.float32)
-    assert np.max(np.abs(simulate(flipped, sr, "club"))) == 0.0  # vanishes on a mono system
-    np.testing.assert_array_equal(flipped[:, 0], stems[pad][:, 0])  # left untouched
-
-
-@pytest.mark.parametrize(("name", "stems", "sr"), SOURCES, ids=SOURCE_IDS)
 def test_harsh_hats_boosts_4khz(name, stems, sr):
     hats = stem_for(stems, "hats")
     x, y = stems[hats].mean(axis=1), apply_flaws(stems, sr, ["harsh_hats"])[hats].mean(axis=1)
@@ -92,7 +83,7 @@ def test_unknown_flaw_and_missing_role():
     with pytest.raises(ValueError):
         apply_flaws(stems, sr, ["too_much_cowbell"])
     with pytest.raises(KeyError):
-        apply_flaws({"vocals": stems["pad"]}, sr, ["pad_phase_flip"])
+        apply_flaws({"vocals": stems["pad"]}, sr, ["harsh_hats"])
 
 
 @pytest.mark.parametrize("flaw", list(FLAWS))

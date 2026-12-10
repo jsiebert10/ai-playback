@@ -17,7 +17,7 @@ __all__ = ["analyze", "fix"]
 
 
 async def analyze(audio: np.ndarray, sr: int) -> tuple[list[Finding], list[Measurement]]:
-    """Run the 4 device agents in parallel, then the skeptic.
+    """Run the 3 device agents in parallel, then the skeptic.
 
     Returns the findings the skeptic kept and all measurements of the original beat.
     """
