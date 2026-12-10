@@ -7,7 +7,7 @@ Each excerpt is a fixed window where all three stems are playing, chosen by per-
 (every stem within 10 dB of its own loud level). Same files in, same excerpt out.
 
     audio, sr, stems = load_real_beat("problemon")
-    audio, sr, stems = load_real_beat("deiv", flaws=["pad_phase_flip"])
+    audio, sr, stems = load_real_beat("deiv", flaws=["harsh_hats"])
     uv run python -m eval.real_beats       # writes the excerpts to beats/excerpts/
 """
 

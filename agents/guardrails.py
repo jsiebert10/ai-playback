@@ -1,7 +1,7 @@
 """Do-no-harm guardrail for the fixer's output.
 
 The device checks alone can be gamed: silent windows and phone windows with no 808 count as
-passing, so deleting the lows (or returning silence, noise or a sine) passes all 4 devices.
+passing, so deleting the lows (or returning silence, noise or a sine) passes every device.
 This compares the fixed beat with the ORIGINAL and rejects versions that destroyed it:
 
 - level: the whole beat got much quieter (silence)

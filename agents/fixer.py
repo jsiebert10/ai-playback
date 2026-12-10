@@ -1,4 +1,4 @@
-"""Fixer (issue #8): fix-and-retest loop across all 4 devices. Generator/Critic.
+"""Fixer (issue #8): fix-and-retest loop across all 3 devices. Generator/Critic.
 
 Generator: the LLM plans one set of changes meant to pass on every device and writes it as
 audio code (process(audio, sr) -> audio) plus a recipe in producer terms.
@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 MAX_ROUNDS = int(os.getenv("FIXER_MAX_ROUNDS", "4"))
 SANDBOX_TIMEOUT_S = float(os.getenv("FIXER_SANDBOX_TIMEOUT_S", "60"))
 # A fix may not make the 808 quieter on the phone, even if the phone still passes: cutting lows
-# for car/club thins a sub-heavy 808 that was already borderline to the ear.
+# for the car thins a sub-heavy 808 that was already borderline to the ear.
 MAX_PHONE_808_DROP_DB = 1.0
 
 # What each metric means, so the generator knows what to change. Unknown metrics still work,
@@ -44,13 +44,10 @@ METRIC_HELP = {
     "harmonics above ~200 Hz and vanishes: band-limited saturation adds them.",
     "harsh_peak_3_6khz": "earbuds: loudest 3-6 kHz band vs the 1-2 kHz level; lower is better.",
     "low_end_over_kick": "car: 40-80 Hz vs 200 Hz-2 kHz; lower is better.",
-    "mono_level_loss": "club: worst level loss (200 Hz-8 kHz) when L and R are summed to mono; "
-    "lower is better. Caused by out-of-phase or very wide stereo parts.",
-    "bass_masking": "club: 40-120 Hz vs 300 Hz-3 kHz; lower is better.",
 }
 
-SYSTEM = """You are a mixing engineer fixing a reggaeton or trap beat so it translates to four
-playback devices: phone speaker, earbuds, car and a mono club system.
+SYSTEM = """You are a mixing engineer fixing a reggaeton or trap beat so it translates to the three
+devices an artist will first play it on: phone speaker, earbuds and car.
 
 Write Python that defines exactly:
 
@@ -69,10 +66,10 @@ Rules:
   (harmonics above ~200 Hz) so it stays audible on the phone. The 808 may not get quieter on
   the phone than in the original; a version that does is rejected.
 - Prefer musical, targeted moves (band-limited saturation for phone translation, narrow EQ
-  cuts, mid/side processing for mono problems) over global ones.
+  cuts) over global ones.
 - End with a safety gain so the peak stays at or below 0.98.
 - recipe: 2-5 short steps in producer terms, e.g. "saturate the 808 above 200 Hz, low drive",
-  "-3 dB at 4.5 kHz on the hats bus", "narrow the pad below 300 Hz".
+  "-3 dB at 4.5 kHz on the hats bus", "-2 dB shelf below 80 Hz on the 808".
 - Be honest about why each step is there. Only say a step fixes a device that FAILS on the
   original. A step that protects a device that already passes says so, e.g. "+2 dB at 180 Hz
   to keep the 808 audible on phone after the low cut". No hype words like "dramatically"."""

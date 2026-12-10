@@ -14,11 +14,11 @@ The product's intended user: reggaeton and trap producers who want to know how t
 
 ## Product Purpose
 
-Playback checks how a beat translates to four real listening devices (phone, earbuds, car, mono club system), finds what breaks, fixes it with generated audio code, and re-tests every device. Success: the producer (or judge) hears the problem on a device, hears it fixed, and sees every device pass.
+Playback checks how a beat translates to the three devices an artist first plays a beat on (phone, earbuds, car), finds what breaks, fixes it with generated audio code, and re-tests every device. Success: the producer (or judge) hears the problem on a device, hears it fixed, and sees every device pass.
 
 ## Positioning
 
-Not a generic mastering plugin. Every finding is backed by a deterministic measurement on a simulated device (a skeptic agent drops findings with no measurement behind them), and every fix is re-tested on all four devices before the producer sees it. When no version passes everywhere, it shows two options and names the tradeoff instead of hiding it.
+Not a generic mastering plugin. Every finding is backed by a deterministic measurement on a simulated device (a skeptic agent drops findings with no measurement behind them), and every fix is re-tested on all three devices before the producer sees it. When no version passes everywhere, it shows two options and names the tradeoff instead of hiding it.
 
 ## Operating Context
 
@@ -29,8 +29,8 @@ Listening is loudness-matched (-16 LUFS) so "after" can't win by being louder. T
 ## Capabilities and Constraints
 
 - Frontend is plain HTML/CSS/JS served by FastAPI from `static/`, no build step.
-- Devices: phone, earbuds, car, club (mono). Plus "Original" (unsimulated) for listening.
-- Metrics per device come from `contracts.py` (`808_energy_survival`, `harsh_peak_3_6khz`, `low_end_over_kick`, `mono_level_loss`, `bass_masking`); pass/fail per time window.
+- Devices: phone, earbuds, car. Plus "Original" (unsimulated) for listening.
+- Metrics per device come from `contracts.py` (`808_energy_survival`, `808_note_survival`, `harsh_peak_3_6khz`, `low_end_over_kick`); pass/fail per time window.
 - Fixer returns 1 option when it passes everywhere, 2 with a tradeoff otherwise.
 - Keyboard: Space plays/pauses, A toggles before/after.
 

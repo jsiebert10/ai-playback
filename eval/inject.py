@@ -19,7 +19,6 @@ from sim.devices import peak_eq, zero_phase
 # role -> stem names that can play it (synthetic first, then real)
 ROLES = {
     "bass": ("808", "bass"),
-    "pad": ("pad", "instruments"),
     "hats": ("hats", "drums"),
 }
 
@@ -36,18 +35,6 @@ def _pure_808(x: np.ndarray, sr: int) -> np.ndarray:
     """
     sos = signal.butter(4, PURE_808_LP_HZ, btype="lowpass", fs=sr, output="sos")
     return zero_phase(sos, x)
-
-
-def _pad_phase_flip(x: np.ndarray, sr: int) -> np.ndarray:
-    """Right channel becomes the polarity-inverted left, so the pad cancels fully in mono.
-
-    For a centered pad this is the same as flipping the right channel's polarity. It also
-    works when the stem is already wide: a plain flip of a stem whose channels are partly out
-    of phase would make it MORE mono-compatible, not less.
-    """
-    out = x.copy()
-    out[:, 1] = -x[:, 0]
-    return out
 
 
 def _harsh_hats(x: np.ndarray, sr: int) -> np.ndarray:
@@ -69,7 +56,6 @@ class Flaw:
 
 FLAWS: dict[str, Flaw] = {
     "pure_808": Flaw("bass", "phone", _pure_808),
-    "pad_phase_flip": Flaw("pad", "club", _pad_phase_flip),
     "harsh_hats": Flaw("hats", "earbuds", _harsh_hats),
     "boomy_low_end": Flaw("bass", "car", _boomy_low_end),  # bonus
 }

@@ -47,7 +47,7 @@ def test_analyze_upload(client):
     assert r.status_code == 200
     body = r.json()
     assert body["beat_id"]
-    assert {m["device"] for m in body["measurements"]} == {"phone", "earbuds", "car", "club"}
+    assert {m["device"] for m in body["measurements"]} == {"phone", "earbuds", "car"}
     assert any(f["device"] == "phone" for f in body["findings"])  # the stub's failing 808
 
 
@@ -144,7 +144,7 @@ def pure_808(gain: float) -> bytes:
 
 def test_audio_is_loudness_matched_before_the_device_sim(client):
     beat_id = upload(client).json()["beat_id"]
-    for device in ("phone", "earbuds", "car", "club"):
+    for device in ("phone", "earbuds", "car"):
         lufs_of(client, f"/audio/{beat_id}/original/{device}")  # every device renders
     assert abs(lufs_of(client, f"/audio/{beat_id}/original/full") - server.LISTEN_LUFS) < 0.5
 
@@ -186,7 +186,7 @@ def test_fix_progress_is_tracked_per_beat(client, monkeypatch):
 
     async def reporting_fix(audio, sr, findings, note=None):
         progress.report(round=1, max_rounds=3, stage="writing")
-        progress.report(stage="checked", outcome="fails", failing=["club"])
+        progress.report(stage="checked", outcome="fails", failing=["car"])
         progress.report(round=2, max_rounds=3, stage="testing")
         seen_mid_run.update(server._progress[beat_id])
         return await real_fix(audio, sr, findings, note=note)
@@ -199,5 +199,5 @@ def test_fix_progress_is_tracked_per_beat(client, monkeypatch):
     done = client.get(f"/fix/progress/{beat_id}").json()
     assert not done["running"] and done["stage"] == "done"
     # [0] is ours; the real fixer (no LLM in tests) appends its own rounds after it
-    assert done["history"][0] == {"round": 1, "outcome": "fails", "failing": ["club"]}
+    assert done["history"][0] == {"round": 1, "outcome": "fails", "failing": ["car"]}
     assert client.get("/fix/progress/nope").status_code == 404

@@ -3,15 +3,15 @@
 One run = one case through analyze and fix. A run succeeds end to end when:
   - detection: every expected device got a finding, and no device was flagged without a
     failing measurement behind it
-  - fix (only when something was expected): the first option passes on all 4 devices and the
+  - fix (only when something was expected): the first option passes on every device and the
     do-no-harm check finds nothing wrong with its audio
 For a clean beat, success is simply "no unbacked findings".
 
 Two references, two questions:
   - the flaw label (expected): did the system find the flaw that was injected?
   - the measurements: did the device agents (the LLM) report every measured failure, and only
-    those? A flaw can legitimately fail one more device than its label (boomy_low_end also
-    fails the club's bass_masking): that is "collateral", not a false positive.
+    those? A flaw can legitimately fail one more device than its label (boomy_low_end on a
+    sub-heavy beat also fails the phone's 808_note_survival): that is "collateral", not a false positive.
 """
 
 from collections.abc import Iterable
@@ -212,7 +212,7 @@ def to_markdown(summary: dict) -> str:
         "",
         (
             "A run works when the flawed device is flagged, nothing unbacked is flagged, and the "
-            "approved fix passes on all 4 devices without damaging the beat."
+            "approved fix passes on every device without damaging the beat."
         ),
         "",
         "| Detail | Value |",
@@ -220,7 +220,7 @@ def to_markdown(summary: dict) -> str:
         f"| Detection recall | {_pct(o['detection_recall'])} |",
         f"| Findings with no measurement behind them | {_pct(o['false_positive_rate'])} |",
         f"| Clean beats left clean | {_pct(o['clean_beats_clean'])} |",
-        f"| Fix passes on all 4 devices | {_pct(o['fix_rate'])} |",
+        f"| Fix passes on every device | {_pct(o['fix_rate'])} |",
         f"| Fixes that broke a passing device | {o['fix_regressions']} |",
         f"| Fixer rounds blocked by the do-no-harm guardrail | {o['round_outcomes'].get('harm', 0)} |",
         f"| Cost per beat (mean / max) | ${o['cost_usd_per_beat']:.2f} / ${o['cost_usd_max']:.2f} |",

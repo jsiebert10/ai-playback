@@ -7,10 +7,10 @@ WAVs under data/ are git-ignored, so the app (or the Docker build) runs this to 
 Uses only the synthetic beats (no real tracks: those are commercial and not deployed).
 Deterministic: running it twice gives byte-identical files.
 
-    808_vanishes_on_phone.wav        grader tasks 1 and 2: fails on phone only
+    808_vanishes_on_phone.wav        fails on phone only
     808_vanishes_on_phone_clean.wav  same beat, healthy 808: passes everywhere
-    pad_cancels_in_mono.wav          grader task 3: fails on club only
-    pad_cancels_in_mono_clean.wav    same beat, healthy pad: passes everywhere
+    harsh_hats_on_earbuds.wav        fails on earbuds only
+    harsh_hats_on_earbuds_clean.wav  same beat, normal hats: passes everywhere
 """
 
 import argparse
@@ -26,8 +26,8 @@ OUT_DIR = Path(__file__).resolve().parent.parent / "data" / "demo_beats"
 DEMO_BEATS: dict[str, tuple[Style, tuple[str, ...]]] = {
     "808_vanishes_on_phone.wav": ("trap", ("pure_808",)),
     "808_vanishes_on_phone_clean.wav": ("trap", ()),
-    "pad_cancels_in_mono.wav": ("reggaeton", ("pad_phase_flip",)),
-    "pad_cancels_in_mono_clean.wav": ("reggaeton", ()),
+    "harsh_hats_on_earbuds.wav": ("reggaeton", ("harsh_hats",)),
+    "harsh_hats_on_earbuds_clean.wav": ("reggaeton", ()),
 }
 
 

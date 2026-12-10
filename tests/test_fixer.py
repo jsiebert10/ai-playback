@@ -1,8 +1,8 @@
 """Fixer loop with a fake generator and a fake measure; the sandbox runs for real.
 
 The fake measure reads the beat's first sample as a code for which devices pass:
-0.3 -> everything passes, 0.1 -> only the club fails, 0.2 -> only the phone fails,
-anything else (e.g. the original, 0.05) -> phone and club fail. The fake fixes only touch
+0.3 -> everything passes, 0.1 -> only the car fails, 0.2 -> only the phone fails,
+anything else (e.g. the original, 0.05) -> phone and car fail. The fake fixes only touch
 that first sample, so the do-no-harm guardrail sees the beat intact.
 """
 
@@ -60,7 +60,7 @@ BROKEN = FixPlan(recipe=["broken"], code="def process(audio, sr):\n    return au
 
 def fake_measure(device, audio, sr):
     code = round(float(audio[0, 0]), 2)
-    fails = {0.3: set(), 0.1: {"club"}, 0.2: {"phone"}}.get(code, {"phone", "club"})
+    fails = {0.3: set(), 0.1: {"car"}, 0.2: {"phone"}}.get(code, {"phone", "car"})
     value = -30.0 if device in fails else 0.0
     th = Threshold(metric=f"{device}_m", unit="dB", limit=-20, direction="min")
     windows = [WindowValue(start_s=0, end_s=2, value=value)]
@@ -110,7 +110,7 @@ def test_code_errors_go_back_to_the_generator(generator):
 def test_retest_failures_go_back_to_the_generator(generator):
     generator.plans = [set_to(0.1), set_to(0.3)]
     run()
-    assert "club club_m: FAILS" in generator.prompts[1]
+    assert "car car_m: FAILS" in generator.prompts[1]
     assert "phone phone_m: passes" in generator.prompts[1]
 
 
@@ -173,7 +173,7 @@ def test_reports_each_round_to_whoever_listens(generator):
     assert all(e["max_rounds"] == 3 for e in rounds)
     assert [(e["outcome"], e["failing"]) for e in checked] == [
         ("error", []),
-        ("fails", ["club"]),
+        ("fails", ["car"]),
         ("passed", []),
     ]
 

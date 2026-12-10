@@ -1,4 +1,4 @@
-"""Device simulation (issue #3): how a beat sounds on phone, earbuds, car and club.
+"""Device simulation (issue #3): how a beat sounds on phone, earbuds and car.
 
 Simple synthetic filters, no recordings. All filtering is zero-phase (sosfiltfilt), so the
 output is time-aligned with the input and reproducible bit for bit.
@@ -29,18 +29,16 @@ CAR_PEAK_HZ, CAR_PEAK_DB, CAR_Q = 60.0, 7.0, 1.0  # cabin gain, ~40-80 Hz
 def simulate(audio: np.ndarray, sr: int, device: Device) -> np.ndarray:
     """How the beat sounds on `device`. Same shape in and out: (n_samples, 2) float32.
 
-    For "club" (and "phone", a mono speaker) both channels carry the mono sum. Deterministic.
+    For "phone" (a mono speaker) both channels carry the mono sum. Deterministic.
     """
     if audio.ndim != 2 or audio.shape[1] != 2:
         raise ValueError(f"audio must have shape (n_samples, 2), got {audio.shape}")
-    if device not in ("club", "phone", "earbuds", "car"):
+    if device not in ("phone", "earbuds", "car"):
         raise ValueError(f"unknown device {device!r}")
     if len(audio) == 0:
         return audio.astype(np.float32)
     x = audio.astype(np.float64)
-    if device == "club":
-        out = _mono(x)
-    elif device == "phone":
+    if device == "phone":
         out = zero_phase(_phone_sos(sr), _mono(x))
     elif device == "earbuds":
         out = peak_eq(x, sr, EARBUDS_PEAK_HZ, EARBUDS_PEAK_DB, EARBUDS_Q)

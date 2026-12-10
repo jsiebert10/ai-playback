@@ -56,7 +56,7 @@ def test_skeptic_drops_findings_without_a_failing_measurement():
     m = phone_measurement([-5, -20, -5])
     invented_metric = finding(metric="made_up")
     wrong_time = finding(start_s=2, end_s=3)
-    wrong_device = finding(device="club")
+    wrong_device = finding(device="car")
     assert skeptic.check([invented_metric, wrong_time, wrong_device], [m]) == []
 
 
@@ -90,4 +90,4 @@ def test_analyze_uses_llm_findings_and_skeptic_filters_them(monkeypatch, fake_me
     monkeypatch.setattr("agents.device.structured", fake_llm)
     findings, measurements = asyncio.run(analyze(BEAT, SR))
     assert [f.description for f in findings] == ["808 vanishes on the phone speaker"]
-    assert len({m.device for m in measurements}) == 4
+    assert len({m.device for m in measurements}) == 3
