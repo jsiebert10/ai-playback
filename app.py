@@ -15,8 +15,10 @@ The original upload is never modified. Run with: uv run uvicorn app:app --reload
 """
 
 import asyncio
+import hashlib
 import logging
 import os
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Annotated
@@ -24,7 +26,7 @@ from typing import Annotated
 import numpy as np
 import pyloudnorm as pyln
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 import agents
@@ -180,7 +182,23 @@ def index():
     page = STATIC / "index.html"
     if not page.exists():
         return PlainTextResponse("Beat Translation Agent API. See /docs.")
-    return FileResponse(page)
+    return HTMLResponse(versioned(page.read_text()))
+
+
+def versioned(html: str) -> str:
+    """Stamp every /static/ CSS, JS and font link with a hash of the file: style.css?v=3f9a2c...
+
+    The build stamps every file with a 1980 date, so browsers treat old copies as good for years
+    and never ask again. A new hash is a new address, so a changed file is always downloaded.
+    """
+
+    def stamp(m: re.Match) -> str:
+        file = STATIC / m.group(1)
+        if not file.is_file():
+            return m.group(0)
+        return f"/static/{m.group(1)}?v={hashlib.sha256(file.read_bytes()).hexdigest()[:10]}"
+
+    return re.sub(r"/static/([\w./-]+\.(?:css|js|woff2))", stamp, html)
 
 
 @app.get("/health")

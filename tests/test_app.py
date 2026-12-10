@@ -210,3 +210,14 @@ def test_page_css_and_js_are_revalidated_not_reused_from_cache(client):
         r = client.get(path)
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
     assert "cache-control" not in client.get("/health").headers
+
+
+def test_page_links_css_and_js_by_content_hash(client):
+    import hashlib
+
+    html = client.get("/").text
+    for name in ("style.css", "app.js"):
+        digest = hashlib.sha256((server.STATIC / name).read_bytes()).hexdigest()[:10]
+        assert f"/static/{name}?v={digest}" in html  # changes whenever the file changes
+        assert client.get(f"/static/{name}?v={digest}").status_code == 200
+    assert "last-modified" not in client.get("/").headers  # nothing to cache by date
