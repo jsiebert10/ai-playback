@@ -19,7 +19,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from agents import progress
-from agents.guardrails import damage
+from agents.guardrails import damage, headroom
 from agents.llm import structured
 from contracts import DEVICES, Finding, FixOption, Measurement
 from sandbox import run_fix
@@ -33,6 +33,10 @@ SANDBOX_TIMEOUT_S = float(os.getenv("FIXER_SANDBOX_TIMEOUT_S", "60"))
 # A fix may not make the 808 quieter on the phone, even if the phone still passes: cutting lows
 # for the car thins a sub-heavy 808 that was already borderline to the ear.
 MAX_PHONE_808_DROP_DB = 1.0
+# The generator picks the kind of fix; code dials in the amount, like a wet/dry knob. The fix is
+# tried at these strengths (blend of original and fixed) and the gentlest one that passes every
+# device without harm wins. Above 2x an EQ cut would start to invert the band, so stop there.
+STRENGTHS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 
 # What each metric means, so the generator knows what to change. Unknown metrics still work,
 # the model just gets less help. Source: docs/AUDIO_INTEGRATION.md (audio workstream).
@@ -65,15 +69,12 @@ Rules:
 - Whenever you cut or shelve the low end, also add light band-limited saturation to the 808
   (harmonics above ~200 Hz) so it stays audible on the phone. The 808 may not get quieter on
   the phone than in the original; a version that does is rejected.
-- The kick shares the low end with the 808. Hard saturation of everything below ~150 Hz
-  (drive 8+) crunches the kick and sounds like clipping. Low-pass the source around 100 Hz
-  before you saturate it and keep the drive moderate (tanh drive 3-6). Then set the blend so
-  the check passes. A band that was already strong may rise up to 7 dB; more than that is
-  rejected as overdone.
-- Aim to pass each check by 1-3 dB, not by 10+ dB (that is far more than the device needs, and
-  the producer hears it). If a check still fails after your last attempt, change the amount
-  decisively (e.g. double the harmonic blend), not by a few percent. If a version was rejected
-  as overdone, lower it by about a third.
+- To bring an 808 back on the phone: low-pass the source around 150 Hz, saturate it with
+  enough drive to make clear harmonics (tanh drive 6-10), band-pass them to ~200-1200 Hz and
+  blend them in so they are clearly audible. Make the effect clearly strong enough: the app
+  then dials the blend down to the gentlest amount that passes every device, and rejects any
+  version where a band that was already strong rises more than 7 dB (that crunches the kick
+  and sounds like clipping).
 - If the producer left notes, they come first: change what they asked for. A version that
   ignores a note is wrong even if every check passes.
 - Prefer musical, targeted moves (band-limited saturation for phone translation, narrow EQ
@@ -99,6 +100,7 @@ class Attempt:
     audio: np.ndarray | None = None
     retest: list[Measurement] | None = None
     error: str | None = None
+    room: str | None = None  # how much the strong bands rose vs the overdone limit
 
     @property
     def failing(self) -> list[Measurement]:
@@ -147,7 +149,7 @@ def build_prompt(
             "THE PRODUCER LISTENED AND REJECTED EARLIER VERSIONS. Their notes come first: change",
             "what they ask for, while still passing every device.",
             *(
-                f'- Rejected version: {"; ".join(recipe) or "(recipe unknown)"}\n'
+                f"- Rejected version: {'; '.join(recipe) or '(recipe unknown)'}\n"
                 f'  Producer\'s note: "{note}"'
                 for recipe, note in feedback
             ),
@@ -181,6 +183,8 @@ def build_prompt(
         else:
             parts.append("Re-test after it:")
             parts += [f"- {describe(m)}" for m in a.retest or []]
+            if a.room:
+                parts.append(a.room)
     if attempts:
         parts += ["", "Write a new version that fixes what still fails. Keep what worked."]
     return "\n".join(parts)
@@ -189,6 +193,34 @@ def build_prompt(
 async def measure_all(audio: np.ndarray, sr: int) -> list[Measurement]:
     per_device = await asyncio.gather(*(asyncio.to_thread(measure, d, audio, sr) for d in DEVICES))
     return [m for ms in per_device for m in ms]
+
+
+def at_strength(original: np.ndarray, fixed: np.ndarray, k: float) -> np.ndarray:
+    """The fix at k times its strength: original + k * (fixed - original), peak kept <= 0.98."""
+    if k == 1.0:
+        return fixed
+    out = original.astype(np.float64) + k * (fixed.astype(np.float64) - original)
+    peak = float(np.max(np.abs(out)))
+    if peak > 0.98:
+        out *= 0.98 / peak
+    return out.astype(np.float32)
+
+
+async def dial_in(
+    audio: np.ndarray, sr: int, fixed: np.ndarray, phone_808_before: float | None
+) -> tuple[float, np.ndarray, list[Measurement]] | None:
+    """The gentlest strength of the fix that passes every device without harm, or None."""
+    for k in STRENGTHS:
+        candidate = await asyncio.to_thread(at_strength, audio, fixed, k)
+        if await asyncio.to_thread(damage, audio, candidate, sr):
+            continue
+        drop = await asyncio.to_thread(phone_808_drop, phone_808_before, candidate, sr)
+        if drop > MAX_PHONE_808_DROP_DB:
+            continue
+        retest = await measure_all(candidate, sr)
+        if all(m.passed for m in retest):
+            return k, candidate, retest
+    return None
 
 
 def phone_808_drop(before_level: float | None, audio: np.ndarray, sr: int) -> float:
@@ -211,6 +243,16 @@ async def run_round(
     result = await asyncio.to_thread(run_fix, plan.code, audio, sr, SANDBOX_TIMEOUT_S)
     if not result.ok:
         return Attempt(plan=plan, error=result.error)
+    if dialed := await dial_in(audio, sr, result.audio, phone_808_before):
+        k, fixed, retest = dialed
+        if k != 1.0:
+            step = (
+                f"Applied at {k:g}x the strength above (set automatically: the gentlest amount "
+                "that passes every device)"
+            )
+            plan = plan.model_copy(update={"recipe": [*plan.recipe, step]})
+        room = await asyncio.to_thread(headroom, audio, fixed, sr)
+        return Attempt(plan=plan, audio=fixed, retest=retest, room=room)
     if problems := damage(audio, result.audio, sr):
         reasons = "\n".join(f"- {p}" for p in problems)
         return Attempt(
@@ -224,7 +266,12 @@ async def run_round(
             error=f"the 808 got {drop:.1f} dB quieter on the phone than in the original. "
             "Keep the low cut, but add band-limited saturation so the 808's harmonics come through.",
         )
-    return Attempt(plan=plan, audio=result.audio, retest=retest)
+    room = await asyncio.to_thread(headroom, audio, result.audio, sr)
+    room += (
+        f" The app also tried this fix at {min(STRENGTHS):g}x-{max(STRENGTHS):g}x strength and none"
+        " passed every device, so change WHAT the fix does, not just how much."
+    )
+    return Attempt(plan=plan, audio=result.audio, retest=retest, room=room)
 
 
 def tradeoff_text(a: Attempt) -> str:
@@ -264,7 +311,9 @@ async def fix(
     attempts: list[Attempt] = []
     for round_no in range(1, MAX_ROUNDS + 1):
         progress.report(round=round_no, max_rounds=MAX_ROUNDS, stage="writing")
-        attempt = await run_round(audio, sr, build_prompt(findings, before, attempts, feedback), phone_808)
+        attempt = await run_round(
+            audio, sr, build_prompt(findings, before, attempts, feedback), phone_808
+        )
         attempts.append(attempt)
         log.info("fixer round %d: %s", round_no, attempt.error or f"score {attempt.score}")
         progress.report(

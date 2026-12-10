@@ -66,16 +66,17 @@ A few decisions worth knowing about:
 
 - **Measurements decide, the LLM explains.** Each device is a deterministic filter simulation (`sim/devices.py`), and pass/fail comes from measurements in 1-second windows (`sim/measure.py`). The LLM only turns failing windows into findings a producer can read. The skeptic is plain code: a finding survives only if a window in its time range actually failed, and its numbers and severity get rewritten from the measurements.
 - **The fixer can't game the checks.** Deleting the low end or returning silence would technically pass every device. A do-no-harm guardrail (`agents/guardrails.py`) compares each fix against the original level, frequency bands and rhythm, and rejects versions that destroyed the beat.
+- **The AI picks the fix, code sets the amount.** After the fixer's code runs, the app tries it at 0.5x to 2x strength (a wet/dry blend) and keeps the gentlest version that passes every device without tripping the guardrail. So most fixes pass in the first round, and none are overdone.
 - **Generated code runs in a sandbox.** It runs in a separate process with a copy of the beat, no network, no environment variables and a time limit. On Cloud Run that uses Linux namespaces (`unshare`), and on macOS it uses `sandbox-exec` (`sandbox/`).
 - **Listening is fair.** Every before/after render is loudness-matched to -16 LUFS, so the fix can't win just by being louder. The original upload is never modified.
 
 ## Results
 
-Evaluation over 3 real beats × 6 cases (clean, each of the 3 flaws on its own, and two combinations), 3 runs each, 54 runs in total. Full report: [`eval/results/20261210-021947.md`](eval/results/20261210-021947.md).
+Evaluation over 3 real beats × 6 cases (clean, each of the 3 flaws on its own, and two combinations), 3 runs each, 54 runs in total. Full report: [`eval/results/20261210-043227.md`](eval/results/20261210-043227.md).
 
 | pass@1 | pass@3 | pass^3 | Detection recall | Unbacked findings | Fix passes on all 3 devices | Cost per beat | Fix time |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 89% | 89% | 89% | 86% | 0% | 100% | $0.05 avg | 35 s avg |
+| 89% | 89% | 89% | 86% | 0% | 100% | $0.04 avg | 19 s avg |
 
 A run counts as a pass when the flawed device is flagged, nothing unbacked is flagged, and the approved fix passes on all 3 devices without damaging the beat. The main miss is the pure-sub 808 flaw on one reggaeton beat (`problemon`), on its own and combined with boomy bass: its 808 already has almost nothing a phone speaker can play, so cutting it down to the sub barely changes what the phone outputs. Every flaw that was detected got fixed on all 3 devices, in every run, and no fix broke a device that was already passing.
 

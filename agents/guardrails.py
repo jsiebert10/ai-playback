@@ -53,6 +53,30 @@ def _envelope_db(mono: np.ndarray, sr: int) -> np.ndarray:
     return _db((mono[: frames * hop] ** 2).reshape(frames, hop).mean(axis=1))
 
 
+def headroom(original: np.ndarray, fixed: np.ndarray, sr: int) -> str:
+    """How far the fix pushed the bands that were already strong, vs the overdone limit.
+
+    Fed back to the fixer so it knows how much room is left instead of nudging by a few %.
+    """
+    bo = _band_energy(original.mean(axis=1), sr)
+    bf = _band_energy(fixed.mean(axis=1), sr)
+    change = _db(bf) - _db(bo)
+    relative = change - np.median(change)
+    strong = _db(bo) - _db(bo.max()) > STRONG_BAND_DB
+    rises = [
+        f"{lo}-{hi} Hz {rel:+.1f} dB"
+        for lo, hi, rel, keep in zip(
+            BAND_EDGES_HZ, BAND_EDGES_HZ[1:], relative, strong, strict=False
+        )
+        if keep and rel > 0.5
+    ]
+    top = max((r for r, k in zip(relative, strong, strict=False) if k), default=0.0)
+    return (
+        f"Strong bands rose: {', '.join(rises) or 'none'}. Largest rise {top:+.1f} dB of the "
+        f"+{MAX_BAND_RISE_DB:g} dB allowed, so {max(0.0, MAX_BAND_RISE_DB - top):.1f} dB of room left."
+    )
+
+
 def damage(original: np.ndarray, fixed: np.ndarray, sr: int) -> list[str]:
     """Why `fixed` is not a fix of `original` anymore. Empty list: it's fine."""
     o, f = original.mean(axis=1), fixed.mean(axis=1)  # mono: what every device shares

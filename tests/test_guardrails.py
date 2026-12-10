@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy.signal import butter, sosfilt
 
-from agents.guardrails import damage
+from agents.guardrails import damage, headroom
 
 SR = 44100
 t = np.arange(SR * 4) / SR
@@ -64,3 +64,11 @@ def test_overdriven_band_is_caught_but_new_harmonics_are_not():
     crunched = (crunched / np.abs(crunched).max() * 0.98).astype(np.float32)
     assert any("rose" in p for p in damage(beat, crunched, SR))
     assert damage(BEAT, saturate_808(BEAT), SR) == []  # pure sine 808: harmonics from nothing
+
+
+def test_headroom_tells_the_fixer_how_much_room_is_left():
+    body = 0.3 * np.sin(2 * np.pi * 220 * t) * _pulse
+    beat = np.stack([_808 + body + _hats] * 2, axis=1).astype(np.float32)
+    louder = np.stack([_808 + 1.4 * body + _hats] * 2, axis=1).astype(np.float32)  # ~+3 dB
+    text = headroom(beat, louder, SR)
+    assert "160-320 Hz +" in text and "room left" in text

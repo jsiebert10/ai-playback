@@ -192,3 +192,34 @@ def test_reports_each_round_to_whoever_listens(generator):
 def test_reporting_is_off_by_default(generator):
     generator.plans = [set_to(0.3)]
     run()  # no listener: report() must be a no-op
+
+
+def test_at_strength_blends_between_original_and_fix():
+    original = np.full((4, 2), 0.1, np.float32)
+    fixed = np.full((4, 2), 0.3, np.float32)
+    assert np.allclose(fixer.at_strength(original, fixed, 0.5), 0.2)
+    assert fixer.at_strength(original, fixed, 1.0) is fixed
+    assert np.allclose(fixer.at_strength(original, fixed, 2.0), 0.5)
+    loud = fixer.at_strength(original, np.full((4, 2), 0.9, np.float32), 2.0)
+    assert np.max(np.abs(loud)) <= 0.98 + 1e-6  # never clips
+
+
+def test_dial_in_picks_the_gentlest_strength_that_passes(monkeypatch):
+    original = np.zeros((10, 2), np.float32)
+    fixed = np.full((10, 2), 0.1, np.float32)
+
+    async def fake_measure_all(audio, sr):  # passes once the fix is at >= 1.25x
+        ok = float(audio[0, 0]) >= 0.124
+        th = Threshold(metric="m", unit="dB", limit=0, direction="min")
+        return [
+            Measurement(
+                device="phone",
+                threshold=th,
+                windows=[WindowValue(start_s=0, end_s=1, value=1.0 if ok else -1.0)],
+            )
+        ]
+
+    monkeypatch.setattr(fixer, "measure_all", fake_measure_all)
+    monkeypatch.setattr(fixer, "damage", lambda *a: [])
+    k, audio, retest = asyncio.run(fixer.dial_in(original, SR, fixed, None))
+    assert k == 1.25 and np.allclose(audio, 0.125) and retest[0].passed
