@@ -60,6 +60,19 @@ app = FastAPI(title="Beat Translation Agent")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.middleware("http")
+async def revalidate_frontend(request, call_next):
+    """Browsers must check the page, CSS and JS with the server before reusing a cached copy.
+
+    Without this, a visitor who saw an older deploy keeps the old CSS/JS next to the new page.
+    The server still answers 304 when nothing changed, so it costs almost nothing.
+    """
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # --- helpers ---
 
 
@@ -348,3 +361,12 @@ def _pass_table(measurements: list[Measurement]) -> list[str]:
 
 def _ts(seconds: float) -> str:
     return f"{int(seconds // 60)}:{int(seconds % 60):02d}"
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    # Locally: `uv run app.py` -> http://localhost:8000. With $PORT set (e.g. Cloud Run), listen
+    # on every interface on that port instead.
+    port = os.getenv("PORT")
+    uvicorn.run(app, host="0.0.0.0" if port else "127.0.0.1", port=int(port or 8000))

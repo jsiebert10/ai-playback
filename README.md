@@ -88,7 +88,9 @@ uv sync                                    # Python 3.13 + dependencies in .venv
 gcloud auth application-default login      # LLM credentials, no API key needed
 gcloud config set project <your-gcp-project>
 
-uv run uvicorn app:app --reload            # http://localhost:8000
+uv run app.py                              # http://localhost:8000
+# or, with auto-reload while editing:
+uv run uvicorn app:app --reload
 ```
 
 Other commands:
