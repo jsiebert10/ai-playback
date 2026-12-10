@@ -4,6 +4,45 @@ Playback checks how a reggaeton or trap beat sounds on the speakers people will 
 
 **Live app:** https://ai-playback-git-442469318631.us-central1.run.app/ (sign in with a columbia.edu Google account)
 
+## Try it: 3 tasks for the grader
+
+The demo beats are 3 of Angel's own beats. Each one was broken in one known way, and a `clean` version of each is in the list too. Analyze takes about 20 s and a fix 20–60 s.
+
+### 1. The 808 vanishes on a phone
+
+1. Open the live app, pick **trap 808 vanishes on phone** in *Demo beat*, and click **Analyze**.
+2. You should see **Phone** fail (0:00–0:19) and the other 3 devices pass. Pick the Phone tab and press play: the 808 is gone, but you can still hear the kick, hats and melody. Switch to **Original** to hear the 808 is really there.
+3. Click **Fix it**. The progress shows each round of the fixer: writing audio code, running it, re-testing all 4 devices.
+4. You should see all 4 devices pass, plus a recipe like "saturate the 808 below ~140 Hz and blend its harmonics back in at 250–1800 Hz". On Phone, flip **Before** / **After** (or press `A`): the 808 is back in *After*.
+
+### 2. Harsh hi-hats on earbuds
+
+1. Pick **trap harsh hats on earbuds** and click **Analyze**.
+2. You should see only **Earbuds** fail, in several windows across the beat. On the Earbuds tab the hats sound sharp and loud.
+3. Click **Fix it**. You should see all 4 devices pass, with a recipe that cuts a few dB around 4 kHz. *After* sounds smoother without losing the hats.
+
+### 3. Boomy bass in the car, then approve and download
+
+1. Pick **reggaeton boomy in car** and click **Analyze**.
+2. You should see **Car** fail (and **Club**, since the same boomy bass also masks the mids there). The Car tab sounds muddy, and the bass covers the kick.
+3. Click **Fix it**. You should see all 4 devices pass, with a recipe that cuts the low end and keeps the 808 audible on a phone.
+4. Click **Approve**. You should get **Download WAV** (the fixed beat; the original is untouched) and **Report** (findings, pass/fail per device before and after, and the recipe to redo it in a DAW). Or click **Try again** with a note like "keep more sub" and the fixer runs again with your note.
+
+As a control, any of the `clean` beats should pass on all 4 devices with nothing to fix.
+
+## Concepts from class
+
+| Concept | Group | Where it lives |
+|---|---|---|
+| Parallel fan-out | Multi-Agent | `agents/__init__.py` (`analyze` runs the 4 device agents with `asyncio.gather`), `agents/device.py` |
+| Generator/Critic | Multi-Agent | `agents/fixer.py`: the LLM writes the fix, deterministic measurements and the guardrail critique it, and the failures go back to the LLM |
+| Structured output | Tools and Harnesses | `agents/llm.py` (`structured`, Pydantic schemas), used by `agents/device.py` and `agents/fixer.py` |
+| Guardrails | Tools and Harnesses | `agents/guardrails.py` (do-no-harm check on every fix), `agents/skeptic.py` (drops findings no measurement backs) |
+| Human-in-the-loop approval | Tools and Harnesses | `app.py` (`/approve`, `/reject` with a note that goes back to the fixer), `static/app.js` |
+| Code execution in a sandbox | Coding Agents | `sandbox/__init__.py`, `sandbox/_runner.py` (no network, no secrets, time limit) |
+| Offline eval suite (silver dataset, deterministic checks) | Evaluation | `eval/cases.py`, `eval/inject.py`, `eval/scoring.py` |
+| pass@1, pass@k, pass^k | Evaluation | `eval/run_eval.py`, `eval/scoring.py`, results in `eval/results/` |
+
 ## How it works
 
 ```
@@ -37,7 +76,7 @@ Evaluation over 3 real beats × 7 cases (clean, each flaw injected on its own, a
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | 86% | 90% | 81% | 88% | 0% | 94% | $0.09 avg | 44 s avg |
 
-A run counts as a pass when the flawed device is flagged, nothing unbacked is flagged, and the approved fix passes on all 4 devices without damaging the beat. The main miss is a pure-sub 808 in kick-heavy reggaeton (`problemon`), where the kick fills the same band the phone check looks at.
+A run counts as a pass when the flawed device is flagged, nothing unbacked is flagged, and the approved fix passes on all 4 devices without damaging the beat. The main miss is the pure-sub 808 flaw on one reggaeton beat (`problemon`): its 808 already has almost nothing a phone speaker can play, so cutting it down to the sub barely changes what the phone outputs.
 
 ## Run it locally
 
@@ -56,7 +95,7 @@ Other commands:
 ```bash
 uv run pytest                              # unit tests
 uv run python -m eval.run_eval             # pass@k eval (--k, --only, --real, --no-fix)
-uv run python -m eval.make_demo_beats      # regenerate synthetic demo beats
+uv run python -m eval.make_demo_beats --out /tmp/synthetic   # synthetic test beats (kept out of the app's list)
 ```
 
 The model defaults to `vertex_ai/gemini-3.5-flash` and can be changed with `AGENT_MODEL`. See `.env.example` for the other overrides.
@@ -80,7 +119,8 @@ The app runs on Cloud Run (`ai-playback-git`, us-central1) behind IAP, which onl
 | `tests/`            | Unit tests                                                           |
 | `data/demo_beats/`  | Demo beats shown in the app                                          |
 | `docs/`             | Audio layer integration notes                                        |
-| `PRODUCT.md`, `DESIGN.md` | Product brief and visual design system                         |
+| `PRODUCT.md`       | Product brief                                                        |
+| `DESIGN.md`        | Design doc (user story, design, evaluation, cost, metrics, risks)    |
 
 Audio under `data/` is git-ignored, except for Angel's own demo beats (`trap_*`, `reggaeton_*`). The commercial reference beats used for testing stay local in `beats/`.
 
