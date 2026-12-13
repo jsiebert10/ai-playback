@@ -1,7 +1,7 @@
 [project]
 name = "beat-translation-agent"
 version = "0.1.0"
-description = "Tests a reggaeton or trap beat on simulated phone, earbuds, car and club speakers, fixes what breaks and re-tests every device"
+description = "Tests a reggaeton or trap beat on simulated phone, earbuds and car speakers, fixes what breaks and re-tests every device"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
